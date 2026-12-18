@@ -49,9 +49,16 @@ function placeholder(label: string, w = 512, h = 512, bg = 'transparent'): Textu
 
 async function loadAssets() {
   try {
-    const [sheet, bg] = await Promise.all([loadTexture('/intro/arte/bicicleta-poses.png'), loadTexture('/intro/arte/futsal-fundo.png')])
-    const splash = await loadTexture('/intro/arte/mancha.png').catch(() => undefined)
-    return { bg, poses: sliceSheet(sheet, 3, 2, 6), splash }
+    const [sheet, chute, bg] = await Promise.all([
+      loadTexture('/intro/arte/bicicleta-poses.webp'),
+      loadTexture('/intro/arte/bicicleta-chute.webp'),
+      loadTexture('/intro/arte/futsal-fundo.webp'),
+    ])
+    const splash = await loadTexture('/intro/arte/mancha.webp').catch(() => undefined)
+    // a pose do contato vem em tamanho cheio, porque é nela que a câmera chega mais perto
+    const poses = sliceSheet(sheet, 3, 2, 6)
+    poses[3] = chute
+    return { bg, poses, splash }
   } catch {
     usingPlaceholder.value = true
     return {

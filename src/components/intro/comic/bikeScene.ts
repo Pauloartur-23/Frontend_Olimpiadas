@@ -1,5 +1,5 @@
 import { gsap } from 'gsap'
-import type { Texture } from 'three'
+import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, type Texture } from 'three'
 import { skinIndex } from '../ballShader'
 import type { ComicStage, Sprite } from './ComicStage'
 
@@ -23,8 +23,11 @@ export interface ComicFx {
  * Onde a bola encosta no pé na pose de contato, em frações do quadro
  * (0,0 = canto de baixo à esquerda). Ajustado quando a arte chega.
  */
-export const BIKE_CONTACT = { u: 0.66, v: 0.9 }
-const ATHLETE_W = 2.4
+export const BIKE_CONTACT = { u: 0.84, v: 0.74 }
+const ATHLETE_W = 2.1
+/** onde o atleta para e quanto ele sobe no salto */
+const JUMP_X = -0.6
+const LIFT = 0.55
 
 export function buildBike(stage: ComicStage, a: BikeAssets, fx: ComicFx) {
   const tl = gsap.timeline({ paused: true })
@@ -32,7 +35,11 @@ export function buildBike(stage: ComicStage, a: BikeAssets, fx: ComicFx) {
   const ball = stage.ball
 
   // fundo bem atrás e grande, para a câmera poder girar sem ver a borda
-  const bg = stage.addSprite([a.bg], { w: 56, x: 0, y: 5.5, z: -14, renderOrder: 0 })
+  // a linha do piso pintado (82% da altura da imagem) fica em y = 0, e o piso 3D cobre o resto
+  const BG_W = 56
+  const bgH = BG_W * (1024 / 1536)
+  const bg = stage.addSprite([a.bg], { w: BG_W, x: 0, y: (0.82 - 0.5) * bgH, z: -14, renderOrder: 0 })
+  stage.scene.add(courtFloor())
   const splash = a.splash ? stage.addSprite([a.splash], { w: 4.2, x: 0.2, y: 1.9, z: -1.2, billboard: 0.8, opacity: 0, renderOrder: 1 }) : null
   const P: Sprite = stage.addSprite(a.poses, { w: ATHLETE_W, x: -3.5, y: 0, z: 0, billboard: 0.85, anchor: 'bottom', renderOrder: 5 })
   void bg
@@ -43,8 +50,7 @@ export function buildBike(stage: ComicStage, a: BikeAssets, fx: ComicFx) {
     const img = t.image as { width: number; height: number }
     return (img.height * t.repeat.y) / (img.width * t.repeat.x)
   })()
-  const jumpX = 0
-  const contact = { x: jumpX + (BIKE_CONTACT.u - 0.5) * ATHLETE_W, y: BIKE_CONTACT.v * ATHLETE_W * aspect + 0.25, z: 0.25 }
+  const contact = { x: JUMP_X + (BIKE_CONTACT.u - 0.5) * ATHLETE_W, y: BIKE_CONTACT.v * ATHLETE_W * aspect + LIFT, z: 0.05 }
 
   const frame = (at: number, i: number) => tl.call(() => stage.setFrame(P, i), [], at)
   const slowmo = (at: number, hold: number, scale = 0.2) =>
@@ -61,7 +67,7 @@ export function buildBike(stage: ComicStage, a: BikeAssets, fx: ComicFx) {
   tl.set(ball.spin, { x: 0.4, y: 5, z: 0.3 }, 0)
   tl.call(() => fx.caption({ n: '01', sport: 'Futsal', move: 'bicicleta' }), [], 0.3)
   frame(0, 0)
-  tl.to(P.pos, { x: 3.5 - 0.6, duration: 1.1, ease: 'power1.out' }, 0)
+  tl.to(P.pos, { x: 3.5 + JUMP_X, duration: 1.1, ease: 'power1.out' }, 0)
   tl.to(rig, { yaw: -8, tx: -0.2, dist: 8.2, roll: 0, duration: 1.6, ease: 'power2.inOut' }, 0)
   // bola vem alta, cruzada da direita
   tl.to(ball, { x: contact.x + 0.6, duration: 1.75, ease: 'none' }, 0)
@@ -75,7 +81,7 @@ export function buildBike(stage: ComicStage, a: BikeAssets, fx: ComicFx) {
 
   // ───── no ar, tesoura: a câmera gira por baixo e aproxima ─────
   frame(1.25, 2)
-  tl.to(P.pos, { y: 0.55, duration: 0.45, ease: 'power2.out' }, 1.2)
+  tl.to(P.pos, { y: LIFT, rot: 0, duration: 0.45, ease: 'power2.out' }, 1.2)
   tl.to(rig, { yaw: 22, pitch: -6, dist: 4.6, tx: contact.x - 0.2, ty: contact.y - 0.5, roll: 6, fov: 34, duration: 0.6, ease: 'power3.inOut' }, 1.15)
 
   // ───── contato: quadro de impacto, bola amassa, câmera lenta ─────
@@ -98,7 +104,7 @@ export function buildBike(stage: ComicStage, a: BikeAssets, fx: ComicFx) {
   // ───── a bola dispara para o gol, a câmera chicoteia atrás ─────
   const shot = hit + 0.12
   tl.to(ball, { x: -9, y: 2.6, z: -2, duration: 0.55, ease: 'power2.in' }, shot)
-  tl.to(rig, { tx: -4, ty: 2, yaw: 30, dist: 7, roll: 0, fov: 40, duration: 0.6, ease: 'power3.in' }, shot + 0.05)
+  tl.to(rig, { tx: -3, ty: 2, yaw: 14, dist: 7, roll: 0, fov: 40, duration: 0.6, ease: 'power3.in' }, shot + 0.05)
   frame(shot + 0.1, 4)
   tl.to(P.pos, { y: 0.1, rot: -6, duration: 0.35, ease: 'power2.in' }, shot + 0.1)
   frame(shot + 0.45, 5)
@@ -107,4 +113,39 @@ export function buildBike(stage: ComicStage, a: BikeAssets, fx: ComicFx) {
   tl.call(() => fx.speed(0.6, 0.6), [], shot + 0.05)
   tl.addLabel('fim', shot + 0.75)
   return tl
+}
+
+/** Piso da quadra: azul envernizado com reflexos e a faixa laranja do fundo. */
+function courtFloor() {
+  const c = document.createElement('canvas')
+  c.width = 512
+  c.height = 1024
+  const g = c.getContext('2d')!
+  const grd = g.createLinearGradient(0, 0, 0, 1024)
+  grd.addColorStop(0, '#1d3f86')
+  grd.addColorStop(1, '#122a5e')
+  g.fillStyle = grd
+  g.fillRect(0, 0, 512, 1024)
+  // reflexos dos refletores, em faixas verticais borradas
+  for (let i = 0; i < 14; i++) {
+    const x = (i * 97) % 512
+    const r = g.createLinearGradient(x - 14, 0, x + 14, 0)
+    r.addColorStop(0, 'rgba(160,200,255,0)')
+    r.addColorStop(0.5, 'rgba(160,200,255,0.22)')
+    r.addColorStop(1, 'rgba(160,200,255,0)')
+    g.fillStyle = r
+    g.fillRect(x - 14, 0, 28, 1024)
+  }
+  // faixa laranja e linha branca perto do fundo
+  g.fillStyle = '#f0642c'
+  g.fillRect(0, 0, 512, 22)
+  g.fillStyle = '#e9eef8'
+  g.fillRect(0, 120, 512, 6)
+  const tex = new CanvasTexture(c)
+  tex.colorSpace = SRGBColorSpace
+  const floor = new Mesh(new PlaneGeometry(80, 22), new MeshBasicMaterial({ map: tex, depthWrite: false }))
+  floor.rotation.x = -Math.PI / 2
+  floor.position.set(0, 0, -14 + 11)
+  floor.renderOrder = 0.5
+  return floor
 }
