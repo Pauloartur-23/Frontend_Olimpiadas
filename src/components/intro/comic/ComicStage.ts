@@ -256,8 +256,11 @@ export class ComicStage {
     )
     this.camera.up.set(Math.sin((r.roll * Math.PI) / 180), Math.cos((r.roll * Math.PI) / 180), 0)
     this.camera.lookAt(r.tx + sx * 0.5, r.ty + sy * 0.5, r.tz)
-    if (this.camera.fov !== r.fov) {
-      this.camera.fov = r.fov
+    // tela em pé (celular): abre o ângulo para o atleta caber na largura
+    const aspect = this.camera.aspect
+    const fov = aspect < 1.5 ? (2 * Math.atan(Math.tan((r.fov * Math.PI) / 360) * Math.pow(1.5 / aspect, 0.7)) * 180) / Math.PI : r.fov
+    if (this.camera.fov !== fov) {
+      this.camera.fov = fov
       this.camera.updateProjectionMatrix()
     }
   }

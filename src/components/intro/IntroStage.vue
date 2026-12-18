@@ -2,9 +2,10 @@
 import { gsap } from 'gsap'
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { BallRenderer, webglAvailable } from './BallRenderer'
+import ComicFilm from './comic/ComicFilm.vue'
 import { SKIN_TINT, SKINS, skinIndex } from './ballShader'
 import { Figure, GROUND } from './rig'
-import { BALL_R, GOAL_FUTSAL, GOAL_HAND, NET_V, RIM, SEAMS, STATION, buildStory, type BallState, type Caption, type CamState, type HeroMode } from './story'
+import { BALL_R, GOAL_FUTSAL, GOAL_HAND, NET_V, RIM, SEAMS, STATION, type BallState, type Caption, type CamState, type HeroMode } from './story'
 
 const props = withDefaults(defineProps<{ mode?: 'intro' | 'idle' }>(), { mode: 'idle' })
 const emit = defineEmits<{ done: [] }>()
@@ -12,7 +13,6 @@ const emit = defineEmits<{ done: [] }>()
 const root = ref<HTMLDivElement>()
 const canvas = ref<HTMLCanvasElement>()
 const figLayer = ref<SVGGElement>()
-const fxLayer = ref<SVGGElement>()
 const worldG = ref<SVGGElement>()
 const shadowEl = ref<SVGEllipseElement>()
 const trailEl = ref<SVGPolylineElement>()
@@ -59,6 +59,12 @@ const exitFx = { dx: 0, dy: 0, scale: 1 }
 const anchor = { x: 0, y: 0, r: 0, ready: false }
 
 let renderer: BallRenderer | null = null
+/** o filme em quadrinho fica por cima do palco entre o carregando e o final */
+const film = ref<InstanceType<typeof ComicFilm>>()
+const filmOn = ref(false)
+let filmReady = false
+let loaderDone = false
+let loaderTl: gsap.core.Timeline | null = null
 let tl: gsap.core.Timeline | null = null
 let figs: Record<string, Figure> = {}
 let ro: ResizeObserver | null = null
@@ -74,32 +80,6 @@ function heroTarget() {
   return { x: w * 0.5, y: 0, r: Math.min(w * 0.5, h * 0.3) }
 }
 
-function burst(x: number, y: number, s = 1) {
-  const g = fxLayer.value
-  if (!g) return
-  const ns = 'http://www.w3.org/2000/svg'
-  const grp = document.createElementNS(ns, 'g')
-  grp.setAttribute('transform', `translate(${x} ${y})`)
-  const ring = document.createElementNS(ns, 'circle')
-  ring.setAttribute('r', '10')
-  ring.setAttribute('class', 'fx-ring')
-  grp.appendChild(ring)
-  const rays: SVGLineElement[] = []
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2 + Math.random() * 0.3
-    const l = document.createElementNS(ns, 'line')
-    l.setAttribute('x1', String(Math.cos(a) * 30 * s))
-    l.setAttribute('y1', String(Math.sin(a) * 30 * s))
-    l.setAttribute('x2', String(Math.cos(a) * 48 * s))
-    l.setAttribute('y2', String(Math.sin(a) * 48 * s))
-    l.setAttribute('class', 'fx-ray')
-    grp.appendChild(l)
-    rays.push(l)
-  }
-  g.appendChild(grp)
-  gsap.fromTo(ring, { attr: { r: 8 * s }, opacity: 0.8 }, { attr: { r: 64 * s }, opacity: 0, duration: 0.5, ease: 'power2.out' })
-  gsap.fromTo(rays, { scale: 0.4, opacity: 0.9, transformOrigin: '0 0', svgOrigin: '0 0' }, { scale: 1.4, opacity: 0, duration: 0.42, ease: 'power2.out', onComplete: () => grp.remove() })
-}
 
 const NAVY = 'oklch(26% 0.05 262)'
 const WHITE = 'oklch(96% 0.01 85)'
@@ -294,6 +274,11 @@ function finishIntro() {
 
 function skip() {
   if (!playing.value) return
+  loaderTl?.kill()
+  filmOn.value = false
+  film.value?.skip()
+  ball.visible = true
+  exitFx.scale = 1
   heroMode.value = 'side'
   gsap.killTweensOf([exitFx, fx])
   gsap.fromTo(hero, { w: hero.w }, { w: 1, duration: 0.7, ease: 'power3.inOut' })
@@ -320,6 +305,68 @@ function exit(): Promise<void> {
   })
 }
 
+/** Carregando: a bola cai do alto e gira no centro até a arte do filme chegar. */
+function startLoader() {
+  heroMode.value = 'center'
+  hero.w = 1
+  scenery.opacity = 0
+  for (const f of Object.values(figs)) f.opacity = 0
+  ball.lift = 1
+  const t = gsap.timeline()
+  t.fromTo(exitFx, { dy: -1.2 }, { dy: 0, duration: 0.62, ease: 'power2.in', immediateRender: true }, 0.15)
+  t.to(ball, { squash: 0.3, squashDeg: 90, duration: 0.05 }, 0.77)
+  t.to(ball, { squash: 0, duration: 0.6, ease: 'elastic.out(1, 0.3)' }, 0.82)
+  t.to(exitFx, { dy: -0.06, duration: 0.2, ease: 'power2.out', yoyo: true, repeat: 1 }, 0.78)
+  t.fromTo(fx, { loader: 0 }, { loader: 1, duration: 0.5, ease: 'power2.out', immediateRender: true }, 0.55)
+  t.to(ball.spin, { x: 0.6, y: 12, z: 0.5, duration: 0.6, ease: 'power2.in' }, 0.8)
+  t.call(() => {
+    loaderDone = true
+    // sem WebGL não há filme: a bola vai direto para a lateral
+    if (!useGL.value) onFilmDone()
+    else maybeStartFilm()
+  }, [], 2.1)
+  loaderTl = t
+}
+
+function onFilmReady() {
+  filmReady = true
+  maybeStartFilm()
+}
+
+/** A bola enche a tela e o filme começa por trás do clarão. */
+function maybeStartFilm() {
+  if (!filmReady || !loaderDone || !playing.value) return
+  const t = gsap.timeline()
+  t.to(fx, { loader: 0, duration: 0.3 }, 0)
+  t.to(ball.spin, { y: 20, duration: 0.4, ease: 'power2.in' }, 0)
+  t.to(exitFx, { scale: 9, duration: 0.5, ease: 'power3.in' }, 0.05)
+  t.to(ball, { flash: 0.7, duration: 0.35 }, 0.15)
+  t.call(() => {
+    filmOn.value = true
+    film.value?.start()
+  }, [], 0.45)
+  t.set(ball, { visible: false, flash: 0 }, 0.6)
+  t.set(exitFx, { scale: 1 }, 0.6)
+  loaderTl = t
+}
+
+/** Fim do filme: a bola volta do centro e vai para a lateral. */
+function onFilmDone() {
+  if (!playing.value) return
+  filmOn.value = false
+  ball.visible = true
+  ball.skinA = ball.skinB = skinIndex('futsal')
+  ball.mix = 0
+  heroMode.value = 'center'
+  gsap.fromTo(exitFx, { scale: 6 }, { scale: 1, duration: 0.7, ease: 'power3.out' })
+  gsap.fromTo(ball.spin, { y: 16 }, { y: 1.1, duration: 1.4, ease: 'power3.out' })
+  gsap.delayedCall(0.55, () => {
+    if (!playing.value) return
+    heroMode.value = 'side'
+    finishIntro()
+  })
+}
+
 defineExpose({ skip, exit })
 
 onMounted(() => {
@@ -340,22 +387,8 @@ onMounted(() => {
   gsap.ticker.add(tick)
 
   if (props.mode === 'intro' && !reduced) {
-    tl = buildStory({
-      ball,
-      cam,
-      hero,
-      drop: exitFx,
-      fx,
-      scenery,
-      rim,
-      figs: figs as never,
-      burst,
-      setCaption: (c) => (caption.value = c),
-      setHeroMode: (m) => (heroMode.value = m),
-    })
-    tl.eventCallback('onComplete', finishIntro)
-    tl.play(0)
-    if (import.meta.env.DEV) (window as unknown as { __intro: unknown }).__intro = { tl, cam, ball, camLive }
+    startLoader()
+    if (import.meta.env.DEV) (window as unknown as { __intro: unknown }).__intro = { cam, ball, camLive }
   } else {
     // sem filme: a bola cai do alto e para na lateral
     for (const f of Object.values(figs)) f.opacity = 0
@@ -368,6 +401,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   gsap.ticker.remove(tick)
   tl?.kill()
+  loaderTl?.kill()
   idleLoop?.kill()
   gsap.killTweensOf([ball, ball.spin, hero, scenery, exitFx, cam, rim, fx])
   ro?.disconnect()
@@ -616,7 +650,7 @@ const netMesh = (() => {
         <polyline ref="trailEl" class="trail" points="" />
         <ellipse ref="shadowEl" class="ball-shadow" rx="20" ry="5" />
         <g ref="figLayer" class="figures" />
-        <g ref="fxLayer" class="fx" />
+        <g class="fx" />
       </g>
 
       <!-- camada da tela (não segue a câmera) -->
@@ -632,6 +666,17 @@ const netMesh = (() => {
     </svg>
 
     <canvas v-show="useGL" ref="canvas" class="ball-canvas" aria-hidden="true" />
+
+    <ComicFilm
+      v-if="props.mode === 'intro' && !reduced && useGL"
+      ref="film"
+      class="film-layer"
+      :class="{ on: filmOn }"
+      aria-hidden="true"
+      @ready="onFilmReady"
+      @done="onFilmDone"
+      @progress="(p) => (progress = p)"
+    />
 
     <div v-if="playing" class="hud">
       <button type="button" class="skip" @click="skip">
@@ -660,6 +705,8 @@ const netMesh = (() => {
   }
   .world, .ball-canvas { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; }
   .ball-canvas { pointer-events: none; }
+  .film-layer { opacity: 0; visibility: hidden; transition: opacity 0.45s, visibility 0s 0.45s; }
+  .film-layer.on { opacity: 1; visibility: visible; transition: opacity 0.2s; }
 
   .rail { stroke: #fff; stroke-opacity: 0.14; stroke-width: 3; }
   .board-text { font: 900 34px/1 var(--font-display); letter-spacing: 0.06em; fill: oklch(15% 0.02 262); fill-opacity: 0.55; text-anchor: middle; }
