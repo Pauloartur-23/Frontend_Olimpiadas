@@ -121,24 +121,63 @@ export function buildBike(stage: ComicStage, a: BikeAssets, fx: ComicFx) {
 }
 
 /**
- * Piso da quadra: continua o chão pintado no fundo. Usa a faixa de baixo da própria
- * imagem do ginásio, espelhada, para a emenda não aparecer.
+ * Piso da quadra: perto do fundo ele repete o chão pintado da imagem do ginásio
+ * (espelhado, para a emenda sumir) e, vindo para a frente, vira um azul envernizado liso.
  */
-function courtFloor(bg: Texture) {
+export function courtFloor(bg: Texture, bgW = 56) {
   const img = bg.image as CanvasImageSource & { width: number; height: number }
+  const FW = 140
+  const FD = 44
   const c = document.createElement('canvas')
-  c.width = 1024
-  c.height = 512
+  c.width = 2048
+  c.height = 1024
   const g = c.getContext('2d')!
-  const sh = Math.round(img.height * 0.16)
-  g.translate(0, 512)
-  g.scale(1, -1)
-  g.drawImage(img, 0, img.height - sh, img.width, sh, 0, 0, 1024, 512)
+  // cor média do chão pintado, para o resto do piso
+  const probe = document.createElement('canvas')
+  probe.width = probe.height = 1
+  const pg = probe.getContext('2d')!
+  pg.drawImage(img, 0, img.height * 0.9, img.width, img.height * 0.1, 0, 0, 1, 1)
+  const [r, gr, b] = pg.getImageData(0, 0, 1, 1).data
+  const base = `rgb(${r},${gr},${b})`
+  const dark = `rgb(${Math.round(r * 0.55)},${Math.round(gr * 0.55)},${Math.round(b * 0.6)})`
+  g.fillStyle = base
+  g.fillRect(0, 0, 2048, 1024)
+  const grd = g.createLinearGradient(0, 0, 0, 1024)
+  grd.addColorStop(0, '#fff')
+  grd.addColorStop(1, dark)
+  // faixa do chão pintado, de cabeça para baixo, ocupando o primeiro quarto (o lado do fundo)
+  const sh = Math.round(img.height * 0.12)
+  const tileW = (bgW / FW) * 2048
+  const strip = document.createElement('canvas')
+  strip.width = Math.round(tileW)
+  strip.height = 256
+  const sg = strip.getContext('2d')!
+  sg.translate(0, 256)
+  sg.scale(1, -1)
+  sg.drawImage(img, 0, img.height - sh, img.width, sh, 0, 0, strip.width, 256)
+  const x0 = (2048 - tileW) / 2
+  // repete a faixa em toda a quadra, espelhando de uma cópia para a outra
+  for (let row = 0; row < 4; row++) {
+    for (let k = -2; k <= 2; k++) {
+      g.save()
+      const x = x0 + k * tileW
+      g.translate(k % 2 ? x + tileW : x, row % 2 ? row * 256 + 256 : row * 256)
+      g.scale(k % 2 ? -1 : 1, row % 2 ? -1 : 1)
+      g.drawImage(strip, 0, 0)
+      g.restore()
+    }
+  }
+  // escurece um pouco para a frente, como sombra perto da câmera
+  g.globalCompositeOperation = 'multiply'
+  g.fillStyle = grd
+  g.fillRect(0, 0, 2048, 1024)
   const tex = new CanvasTexture(c)
   tex.colorSpace = SRGBColorSpace
-  const floor = new Mesh(new PlaneGeometry(56, 44), new MeshBasicMaterial({ map: tex, depthWrite: false }))
+  tex.anisotropy = 8
+  // o lado de cima do canvas fica no fundo (z = -14)
+  const floor = new Mesh(new PlaneGeometry(FW, FD), new MeshBasicMaterial({ map: tex, depthWrite: false }))
   floor.rotation.x = -Math.PI / 2
-  floor.position.set(0, 0, -14 + 22)
+  floor.position.set(0, 0, -14 + FD / 2)
   floor.renderOrder = 0.5
   return floor
 }
