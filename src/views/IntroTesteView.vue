@@ -7,7 +7,9 @@ import { gsap } from 'gsap'
 import { CanvasTexture, SRGBColorSpace, type Texture } from 'three'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { ComicStage, loadTexture, sliceSheet } from '@/components/intro/comic/ComicStage'
-import { buildBike, type ComicFx } from '@/components/intro/comic/bikeScene'
+import { buildBike } from '@/components/intro/comic/bikeScene'
+import type { ComicFx, SceneCtx, SportArt } from '@/components/intro/comic/kit'
+import { buildHandebol, buildTenis, buildVolei } from '@/components/intro/comic/sportsScenes'
 
 const root = ref<HTMLDivElement>()
 const canvas = ref<HTMLCanvasElement>()
@@ -47,24 +49,40 @@ function placeholder(label: string, w = 512, h = 512, bg = 'transparent'): Textu
   return t
 }
 
+type Sport = 'volei' | 'handebol' | 'tenis'
+
+async function loadSport(name: Sport, splash?: Texture): Promise<SportArt> {
+  const [sheet, hero, bg] = await Promise.all([
+    loadTexture(`/intro/arte/${name}-poses.webp`),
+    loadTexture(`/intro/arte/${name}-hero.webp`),
+    loadTexture(`/intro/arte/${name}-fundo.webp`),
+  ])
+  const poses = sliceSheet(sheet, 3, 2, 6)
+  // o golpe vem em tamanho cheio, porque é nele que a câmera chega mais perto
+  poses[4] = hero
+  return { bg, poses, splash }
+}
+
 async function loadAssets() {
   try {
-    const [sheet, chute, bg] = await Promise.all([
+    const [sheet, chute, bg, splash] = await Promise.all([
       loadTexture('/intro/arte/bicicleta-poses.webp'),
       loadTexture('/intro/arte/bicicleta-chute.webp'),
       loadTexture('/intro/arte/futsal-fundo.webp'),
+      loadTexture('/intro/arte/mancha.webp').catch(() => undefined),
     ])
-    const splash = await loadTexture('/intro/arte/mancha.webp').catch(() => undefined)
-    // a pose do contato vem em tamanho cheio, porque é nela que a câmera chega mais perto
     const poses = sliceSheet(sheet, 3, 2, 6)
     poses[3] = chute
-    return { bg, poses, splash }
+    const futsal: SportArt = { bg, poses, splash }
+    const [volei, handebol, tenis] = await Promise.all((['volei', 'handebol', 'tenis'] as const).map((n) => loadSport(n, splash)))
+    return { futsal, volei, handebol, tenis }
   } catch {
     usingPlaceholder.value = true
-    return {
+    const ph: SportArt = {
       bg: placeholder('GINÁSIO', 1536, 1024, '#1b2a4a'),
-      poses: ['1 corre', '2 salta', '3 tesoura', '4 contato', '5 cai', '6 chão'].map((l) => placeholder(l)),
+      poses: ['1', '2', '3', '4', '5', '6'].map((l) => placeholder(l)),
     }
+    return { futsal: ph, volei: ph, handebol: ph, tenis: ph }
   }
 }
 
@@ -110,9 +128,9 @@ const fx: ComicFx = {
   caption(t) {
     caption.value = t
   },
-  pow(text, x, y) {
+  pow(text, x, y, z = 0.3) {
     if (!stage) return
-    const [sx, sy] = stage.project(x, y, 0.3)
+    const [sx, sy] = stage.project(x, y, z)
     const id = ++powId
     pows.value.push({ id, text, x: sx, y: sy })
     setTimeout(() => (pows.value = pows.value.filter((p) => p.id !== id)), 1400)
@@ -130,7 +148,20 @@ function tick(time: number) {
 async function play() {
   if (!stage) return
   tl?.kill()
-  tl = buildBike(stage, await loadAssets(), fx)
+  const art = await loadAssets()
+  // o filme: cada esporte numa estação do mundo, um depois do outro
+  const root = gsap.timeline({ paused: true })
+  const ctx = (ox: number): SceneCtx => ({ stage: stage!, fx, root, ox })
+  let t = 0
+  const add = (scene: gsap.core.Timeline) => {
+    root.add(scene, t)
+    t += scene.labels.fim ?? scene.duration()
+  }
+  add(buildBike(ctx(0), art.futsal))
+  add(buildVolei(ctx(200), art.volei))
+  add(buildHandebol(ctx(400), art.handebol))
+  add(buildTenis(ctx(600), art.tenis))
+  tl = root
   tl.play(0)
   if (import.meta.env.DEV) (window as unknown as { __bike: unknown }).__bike = { tl, stage }
 }
