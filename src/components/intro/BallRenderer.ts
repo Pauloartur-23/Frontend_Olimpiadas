@@ -5,6 +5,7 @@ import {
   Scene,
   ShaderMaterial,
   SphereGeometry,
+  Vector2,
   Vector3,
   WebGLRenderer,
   Color,
@@ -38,6 +39,8 @@ export class BallRenderer {
         uSkinB: { value: 0 },
         uMix: { value: 0 },
         uFlash: { value: 0 },
+        uSquash: { value: 0 },
+        uSqDir: { value: new Vector2(0, 1) },
         uRim: { value: new Color('#F0642C') },
       },
     })
@@ -68,7 +71,7 @@ export class BallRenderer {
     this.mesh.quaternion.premultiply(this.q)
   }
 
-  draw(x: number, y: number, r: number, skinA: number, skinB: number, mix: number, flash: number, visible: boolean) {
+  draw(x: number, y: number, r: number, skinA: number, skinB: number, mix: number, flash: number, visible: boolean, squash = 0, squashDeg = 90) {
     this.mesh.visible = visible && r > 0.2
     this.mesh.position.set(x, -y, 0)
     this.mesh.scale.setScalar(Math.max(r, 0.001))
@@ -77,6 +80,10 @@ export class BallRenderer {
     u.uSkinB.value = skinB
     u.uMix.value = mix
     u.uFlash.value = flash
+    u.uSquash.value = squash
+    // ângulo na tela (y para baixo) convertido para o espaço da câmera (y para cima)
+    const a = (squashDeg * Math.PI) / 180
+    ;(u.uSqDir.value as Vector2).set(Math.cos(a), -Math.sin(a))
     this.renderer.render(this.scene, this.camera)
   }
 

@@ -1,15 +1,12 @@
 <script setup lang="ts">
 import { gsap } from 'gsap'
-import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { BallRenderer, webglAvailable } from './BallRenderer'
-import { SKIN_LABEL, SKIN_TINT, SKINS, skinIndex } from './ballShader'
+import { SKIN_TINT, SKINS, skinIndex } from './ballShader'
 import { Figure, GROUND } from './rig'
-import { BALL_R, BOARD, RIM, STATION, buildStory, type BallState, type Caption, type CamState, type KnightState } from './story'
+import { BALL_R, GOAL_FUTSAL, GOAL_HAND, NET_V, RIM, SEAMS, STATION, buildStory, type BallState, type Caption, type CamState, type HeroMode } from './story'
 
-const props = withDefaults(defineProps<{ mode?: 'intro' | 'idle'; layout?: 'full' | 'panel' }>(), {
-  mode: 'idle',
-  layout: 'panel',
-})
+const props = withDefaults(defineProps<{ mode?: 'intro' | 'idle' }>(), { mode: 'idle' })
 const emit = defineEmits<{ done: [] }>()
 
 const root = ref<HTMLDivElement>()
@@ -19,9 +16,9 @@ const fxLayer = ref<SVGGElement>()
 const worldG = ref<SVGGElement>()
 const shadowEl = ref<SVGEllipseElement>()
 const trailEl = ref<SVGPolylineElement>()
-const knightEl = ref<SVGGElement>()
 const fallbackEl = ref<SVGCircleElement>()
 const ringEl = ref<SVGGElement>()
+const loaderEl = ref<SVGGElement>()
 const rimEl = ref<SVGGElement>()
 const netEl = ref<SVGGElement>()
 const sceneryEl = ref<SVGGElement>()
@@ -31,16 +28,15 @@ const VH = 900
 const vw = computed(() => (VH * size.w) / size.h)
 const playing = ref(props.mode === 'intro')
 const caption = ref<Caption | null>(null)
-const clock = ref('00:00')
 const progress = ref(0)
-const idleSkin = ref<string>(SKIN_LABEL.futebol)
 const useGL = ref(true)
+const heroMode = ref<HeroMode>(props.mode === 'intro' ? 'center' : 'side')
 
 const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 const ball: BallState = reactive({
   x: 0,
-  y: 470,
+  y: 300,
   r: BALL_R,
   skinA: skinIndex('futsal'),
   skinB: skinIndex('futsal'),
@@ -49,14 +45,16 @@ const ball: BallState = reactive({
   visible: true,
   spin: { x: 0.2, y: 1.6, z: 0.2 },
   attach: null,
-  lift: 0,
+  lift: props.mode === 'intro' ? 0 : 1,
+  squash: 0,
+  squashDeg: 90,
 }) as BallState
-const cam: CamState = { x: 0, y: 480, zoom: 1, follow: 0, lead: 0, shake: 0 }
-const knight: KnightState = { x: 0, y: 0, s: 1, rot: 0, visible: false }
-const hero = { w: props.mode === 'intro' ? 0 : 1 }
-const scenery = { opacity: 1 }
+const cam: CamState = { x: 0, y: 470, zoom: 1, follow: 0, lead: 0, shake: 0 }
+const hero = { w: 1 }
+const scenery = { opacity: 0 }
 const rim = { bend: 0, net: 0 }
-/** desvio extra da bola no modo vitrine (usado na saída) */
+const fx = { loader: 0 }
+/** desvio da bola na tela: queda do alto, saída e zoom final */
 const exitFx = { dx: 0, dy: 0, scale: 1 }
 const anchor = { x: 0, y: 0, r: 0, ready: false }
 
@@ -66,14 +64,14 @@ let figs: Record<string, Figure> = {}
 let ro: ResizeObserver | null = null
 let idleLoop: gsap.core.Tween | null = null
 const trail: [number, number][] = []
-const camLive = { x: 0, y: 480, zoom: 1 }
-const rendererRef = shallowRef<BallRenderer | null>(null)
+const camLive = { x: 0, y: 470, zoom: 1 }
 
 function heroTarget() {
   const { w, h } = size
-  if (props.layout === 'panel' && w > h * 1.1) return { x: w * 0.72, y: h * 0.47, r: h * 0.24 }
-  if (props.layout === 'panel') return { x: w * 0.5, y: h * 0.42, r: Math.min(w * 0.27, h * 0.22) }
-  return { x: w * 0.5, y: h * 0.46, r: Math.min(w, h) * 0.24 }
+  if (heroMode.value === 'center') return { x: w * 0.5, y: h * 0.47, r: Math.min(w, h) * 0.2 }
+  // metade da bola para fora da tela: na lateral (tela larga) ou no topo (celular)
+  if (w >= 768 && w > h * 1.05) return { x: 0, y: h * 0.5, r: h * 0.44 }
+  return { x: w * 0.5, y: 0, r: Math.min(w * 0.5, h * 0.3) }
 }
 
 function burst(x: number, y: number, s = 1) {
@@ -87,32 +85,34 @@ function burst(x: number, y: number, s = 1) {
   ring.setAttribute('class', 'fx-ring')
   grp.appendChild(ring)
   const rays: SVGLineElement[] = []
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * Math.PI * 2 + Math.random() * 0.3
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + Math.random() * 0.3
     const l = document.createElementNS(ns, 'line')
     l.setAttribute('x1', String(Math.cos(a) * 30 * s))
     l.setAttribute('y1', String(Math.sin(a) * 30 * s))
-    l.setAttribute('x2', String(Math.cos(a) * 52 * s))
-    l.setAttribute('y2', String(Math.sin(a) * 52 * s))
+    l.setAttribute('x2', String(Math.cos(a) * 48 * s))
+    l.setAttribute('y2', String(Math.sin(a) * 48 * s))
     l.setAttribute('class', 'fx-ray')
     grp.appendChild(l)
     rays.push(l)
   }
   g.appendChild(grp)
-  gsap.fromTo(ring, { attr: { r: 8 * s }, opacity: 0.9 }, { attr: { r: 70 * s }, opacity: 0, duration: 0.55, ease: 'power2.out' })
-  gsap.fromTo(rays, { scale: 0.4, opacity: 1, transformOrigin: '0 0', svgOrigin: '0 0' }, { scale: 1.5, opacity: 0, duration: 0.45, ease: 'power2.out', onComplete: () => grp.remove() })
+  gsap.fromTo(ring, { attr: { r: 8 * s }, opacity: 0.8 }, { attr: { r: 64 * s }, opacity: 0, duration: 0.5, ease: 'power2.out' })
+  gsap.fromTo(rays, { scale: 0.4, opacity: 0.9, transformOrigin: '0 0', svgOrigin: '0 0' }, { scale: 1.4, opacity: 0, duration: 0.42, ease: 'power2.out', onComplete: () => grp.remove() })
 }
 
+const NAVY = 'oklch(26% 0.05 262)'
+const WHITE = 'oklch(96% 0.01 85)'
 function setupFigures() {
   const layer = figLayer.value!
   layer.replaceChildren()
   figs = {
-    kick: new Figure(layer, { jersey: 'var(--intro-team-a)', x: -1100 }),
-    volley: new Figure(layer, { jersey: 'var(--intro-team-b)', x: STATION.volei - 300 }),
-    chess: new Figure(layer, { jersey: 'var(--intro-team-c)', x: BOARD.x + 250, facing: -1 }),
-    hand: new Figure(layer, { jersey: 'var(--intro-team-d)', x: STATION.handebol - 600 }),
-    tennis: new Figure(layer, { jersey: 'var(--intro-team-b)', x: STATION.tenis - 90, racket: true }),
-    dunk: new Figure(layer, { jersey: 'var(--intro-team-a)', x: STATION.basquete - 300 }),
+    kick: new Figure(layer, { jersey: 'oklch(66% 0.2 38)', shorts: NAVY, socks: 'oklch(66% 0.2 38)', skin: 'oklch(70% 0.09 55)', hair: 'short', x: -1150 }),
+    pass: new Figure(layer, { jersey: 'oklch(84% 0.15 90)', shorts: 'oklch(32% 0.09 255)', socks: WHITE, trim: 'oklch(32% 0.09 255)', skin: 'oklch(56% 0.08 45)', hair: 'pony', x: STATION.volei - 300 }),
+    spike: new Figure(layer, { jersey: 'oklch(58% 0.16 255)', shorts: WHITE, socks: 'oklch(58% 0.16 255)', skin: 'oklch(80% 0.06 65)', hair: 'bun', hairColor: 'oklch(38% 0.07 50)', x: STATION.volei + 170 }),
+    hand: new Figure(layer, { jersey: 'oklch(62% 0.16 150)', shorts: NAVY, socks: 'oklch(62% 0.16 150)', skin: 'oklch(45% 0.07 45)', hair: 'curly', hairColor: 'oklch(16% 0.01 50)', x: STATION.handebol - 640 }),
+    tennis: new Figure(layer, { jersey: WHITE, shorts: NAVY, socks: WHITE, trim: 'oklch(66% 0.2 38)', skin: 'oklch(75% 0.07 60)', hair: 'short', hairColor: 'oklch(80% 0.11 85)', racket: true, x: STATION.tenis - 120 }),
+    dunk: new Figure(layer, { jersey: 'oklch(56% 0.2 28)', shorts: 'oklch(56% 0.2 28)', socks: WHITE, skin: 'oklch(40% 0.06 45)', hair: 'buzz', hairColor: 'oklch(14% 0.01 50)', x: STATION.basquete - 300 }),
   }
 }
 
@@ -152,7 +152,7 @@ function tick(time: number) {
   if (!anchor.ready) {
     Object.assign(anchor, t, { ready: true })
   } else {
-    const a = 1 - Math.exp(-dt * 6)
+    const a = 1 - Math.exp(-dt * 5)
     anchor.x += (t.x - anchor.x) * a
     anchor.y += (t.y - anchor.y) * a
     anchor.r += (t.r - anchor.r) * a
@@ -161,7 +161,6 @@ function tick(time: number) {
   const heroCamX = ball.x - (anchor.x / pxPerUnit - vw.value / 2) / heroZoom
   const heroCamY = ball.y - (anchor.y / pxPerUnit - VH / 2) / heroZoom
   const hw = hero.w
-  // interpolação no espaço do zoom (log) deixa a aproximação natural
   // tela em pé (celular): afasta a câmera para caber o atleta e a bola
   const fit = Math.min(1, Math.max(0.52, vw.value / 1150))
   const zoom = Math.exp(Math.log(cam.zoom * fit) * (1 - hw) + Math.log(heroZoom) * hw)
@@ -182,12 +181,6 @@ function tick(time: number) {
   rimEl.value?.setAttribute('transform', `rotate(${rim.bend.toFixed(2)} ${RIM.x + RIM.half} ${RIM.y})`)
   netEl.value?.setAttribute('transform', `translate(0 ${(rim.net * 18).toFixed(2)}) scale(1 ${(1 + rim.net * 0.3).toFixed(3)})`)
 
-  // cavalo
-  if (knightEl.value) {
-    knightEl.value.style.display = knight.visible ? '' : 'none'
-    knightEl.value.setAttribute('transform', `translate(${knight.x.toFixed(1)} ${knight.y.toFixed(1)}) rotate(${knight.rot.toFixed(1)}) scale(${knight.s.toFixed(3)})`)
-  }
-
   // sombra e rastro
   const groundY = GROUND + 2
   const floatY = ball.y + ball.r * 1.45
@@ -199,7 +192,7 @@ function tick(time: number) {
     shadowEl.value.setAttribute('cy', sy.toFixed(1))
     shadowEl.value.setAttribute('rx', (ball.r * 1.05 * sk).toFixed(2))
     shadowEl.value.setAttribute('ry', (ball.r * 0.22 * sk).toFixed(2))
-    shadowEl.value.setAttribute('opacity', (ball.visible ? (0.4 - 0.14 * ball.lift) * sk : 0).toFixed(3))
+    shadowEl.value.setAttribute('opacity', (ball.visible ? 0.4 * (1 - ball.lift) * sk * scenery.opacity : 0).toFixed(3))
   }
   trail.push([ball.x, ball.y])
   if (trail.length > 9) trail.shift()
@@ -207,75 +200,77 @@ function tick(time: number) {
   const speed = Math.hypot(ball.x - ox, ball.y - oy)
   if (trailEl.value) {
     trailEl.value.setAttribute('points', trail.map((p) => p.map((n) => n.toFixed(1)).join(',')).join(' '))
-    trailEl.value.setAttribute('stroke-width', (ball.r * 1.5).toFixed(1))
-    trailEl.value.setAttribute('opacity', ball.visible && hw < 0.5 && speed > 60 ? '0.16' : '0')
+    trailEl.value.setAttribute('stroke-width', (ball.r * 1.4).toFixed(1))
+    trailEl.value.setAttribute('opacity', ball.visible && hw < 0.5 && speed > 60 ? '0.14' : '0')
   }
 
   // posição da bola na tela (px), para o canvas 3D
-  let sx = ((ball.x - camLive.x) * zoom + vw.value / 2) * pxPerUnit
-  let syPx = ((ball.y - camLive.y) * zoom + VH / 2) * pxPerUnit
-  let rPx = ball.r * zoom * pxPerUnit
-  sx += exitFx.dx * size.w
-  syPx += exitFx.dy * size.h
-  rPx *= exitFx.scale
+  const baseX = ((ball.x - camLive.x) * zoom + vw.value / 2) * pxPerUnit
+  const baseY = ((ball.y - camLive.y) * zoom + VH / 2) * pxPerUnit
+  const baseR = ball.r * zoom * pxPerUnit
+  const sx = baseX + exitFx.dx * size.w
+  const syPx = baseY + exitFx.dy * size.h
+  const rPx = baseR * exitFx.scale
 
+  // anéis ficam no lugar da bola (não caem junto com ela)
   if (ringEl.value) {
-    ringEl.value.setAttribute('transform', `translate(${(sx / pxPerUnit).toFixed(1)} ${(syPx / pxPerUnit).toFixed(1)}) scale(${(rPx / pxPerUnit / 100).toFixed(4)})`)
-    ringEl.value.setAttribute('opacity', (Math.max(0, hw - 0.4) / 0.6).toFixed(3))
+    ringEl.value.setAttribute('transform', `translate(${(baseX / pxPerUnit).toFixed(1)} ${(baseY / pxPerUnit).toFixed(1)}) scale(${(baseR / pxPerUnit / 100).toFixed(4)})`)
+    const ringO = Math.max(0, hw - 0.4) / 0.6
+    ringEl.value.setAttribute('opacity', (ringO / Math.max(1, exitFx.scale * 0.6)).toFixed(3))
+  }
+  if (loaderEl.value) {
+    loaderEl.value.setAttribute('opacity', fx.loader.toFixed(3))
+    loaderEl.value.setAttribute('transform', `rotate(${((time * 320) % 360).toFixed(1)})`)
   }
 
   const spinMul = reduced ? 0 : tl ? tl.timeScale() : 1
   if (renderer) {
     renderer.spin(ball.spin.x * dt * spinMul, ball.spin.y * dt * spinMul, ball.spin.z * dt * spinMul)
-    renderer.draw(sx, syPx, rPx, ball.skinA, ball.skinB, ball.mix, ball.flash, ball.visible)
+    renderer.draw(sx, syPx, rPx, ball.skinA, ball.skinB, ball.mix, ball.flash, ball.visible, ball.squash, ball.squashDeg)
   } else if (fallbackEl.value) {
     fallbackEl.value.setAttribute('cx', (sx / pxPerUnit).toFixed(1))
     fallbackEl.value.setAttribute('cy', (syPx / pxPerUnit).toFixed(1))
     fallbackEl.value.setAttribute('r', ball.visible ? (rPx / pxPerUnit).toFixed(1) : '0')
-    const skin = SKINS[Math.round(ball.mix > 0.5 ? ball.skinB : ball.skinA)] ?? 'futebol'
+    const skin = SKINS[Math.round(ball.mix > 0.5 ? ball.skinB : ball.skinA)] ?? 'futsal'
     fallbackEl.value.setAttribute('fill', SKIN_TINT[skin])
   }
 
-  if (tl && playing.value) {
-    const s = Math.floor(tl.time())
-    clock.value = `00:${String(s).padStart(2, '0')}`
-    progress.value = tl.progress()
-  }
+  if (tl && playing.value) progress.value = tl.progress()
 }
 
-/** Depois do filme: bola grande girando e trocando de esporte. */
+/** Depois do filme: metade da bola na lateral, girando e trocando de esporte. */
 function startIdle() {
   idleLoop?.kill()
   playing.value = false
   caption.value = null
+  heroMode.value = 'side'
   hero.w = 1
   ball.lift = 1
   ball.attach = null
   ball.visible = true
-  ball.spin.x = 0.35
+  ball.squash = 0
+  ball.spin.x = 0.25
   ball.spin.y = reduced ? 0 : 1.1
-  ball.spin.z = 0.15
-  const order = ['futebol', 'volei', 'basquete', 'handebol', 'tenis', 'futsal'] as const
+  ball.spin.z = 0.1
+  const order = ['futsal', 'futebol', 'volei', 'basquete', 'handebol', 'tenis'] as const
   let i = Math.max(0, order.indexOf(SKINS[ball.skinA] as (typeof order)[number]))
-  idleSkin.value = SKIN_LABEL[order[i]]
   const next = () => {
     i = (i + 1) % order.length
     const target = skinIndex(order[i])
     ball.skinB = target
     ball.mix = 0
-    const t = gsap.timeline({ onComplete: () => void (idleLoop = gsap.delayedCall(2.6, next) as unknown as gsap.core.Tween) })
+    const t = gsap.timeline({ onComplete: () => void (idleLoop = gsap.delayedCall(2.8, next) as unknown as gsap.core.Tween) })
     t.to(ball, { mix: 1, duration: reduced ? 0.6 : 0.4, ease: 'power2.inOut' })
     if (!reduced) {
-      t.fromTo(ball, { flash: 0.6 }, { flash: 0, duration: 0.5, ease: 'power2.out' }, 0)
+      t.fromTo(ball, { flash: 0.5 }, { flash: 0, duration: 0.5, ease: 'power2.out' }, 0)
       t.fromTo(ball.spin, { y: 9 }, { y: 1.1, duration: 1.4, ease: 'power3.out' }, 0)
     }
     t.call(() => {
       ball.skinA = target
       ball.mix = 0
-      idleSkin.value = SKIN_LABEL[order[i]]
     })
   }
-  idleLoop = gsap.delayedCall(2.4, next) as unknown as gsap.core.Tween
+  idleLoop = gsap.delayedCall(2.6, next) as unknown as gsap.core.Tween
 }
 
 function finishIntro() {
@@ -284,7 +279,7 @@ function finishIntro() {
   tl = null
   for (const f of Object.values(figs)) f.opacity = 0
   scenery.opacity = 0
-  knight.visible = false
+  fx.loader = 0
   ball.r = BALL_R + 2
   ball.flash = 0
   if (ball.mix > 0) {
@@ -297,25 +292,29 @@ function finishIntro() {
 
 function skip() {
   if (!playing.value) return
-  const from = hero.w
-  gsap.fromTo(hero, { w: from }, { w: 1, duration: 0.6, ease: 'power3.inOut' })
+  heroMode.value = 'side'
+  gsap.killTweensOf([exitFx, fx])
+  gsap.fromTo(hero, { w: hero.w }, { w: 1, duration: 0.7, ease: 'power3.inOut' })
+  gsap.to(exitFx, { dx: 0, dy: 0, duration: 0.5, ease: 'power2.out' })
   gsap.to(scenery, { opacity: 0, duration: 0.4 })
   gsap.to(Object.values(figs), { opacity: 0, duration: 0.4 })
-  gsap.to(ball, { lift: 1, duration: 0.5 })
+  gsap.to(ball, { lift: 1, squash: 0, duration: 0.5 })
   finishIntro()
 }
 
-/** Saída depois do login: a bola leva um chute para fora da tela. */
+/** Depois do login: a bola sai da lateral, gira no centro como carregando e enche a tela. */
 function exit(): Promise<void> {
   return new Promise((resolve) => {
     idleLoop?.kill()
     if (reduced) return resolve()
+    heroMode.value = 'center'
     const t = gsap.timeline({ onComplete: resolve })
-    t.to(ball, { flash: 0.8, duration: 0.12 })
-    t.to(exitFx, { scale: 0.86, duration: 0.14, ease: 'power2.in' }, 0)
-    t.to(ball.spin, { x: -6, y: 22, z: 4, duration: 0.2 }, 0.12)
-    t.to(ball, { flash: 0, duration: 0.3 }, 0.14)
-    t.to(exitFx, { dx: 0.9, dy: -1.1, scale: 1.6, duration: 0.65, ease: 'power3.in' }, 0.14)
+    t.to(ball.spin, { x: 0.5, y: 12, z: 0.6, duration: 0.7, ease: 'power2.in' }, 0)
+    t.to(fx, { loader: 1, duration: 0.4 }, 0.45)
+    t.to(fx, { loader: 0, duration: 0.25 }, 1.45)
+    t.to(ball, { flash: 0.35, duration: 0.2 }, 1.5)
+    t.to(exitFx, { scale: 10, duration: 0.6, ease: 'power3.in' }, 1.55)
+    if (canvas.value) t.to(canvas.value, { autoAlpha: 0, duration: 0.25 }, 1.95)
   })
 }
 
@@ -329,7 +328,6 @@ onMounted(() => {
   if (useGL.value && canvas.value) {
     try {
       renderer = new BallRenderer(canvas.value)
-      rendererRef.value = renderer
       renderer.setSize(size.w, size.h)
     } catch {
       renderer = null
@@ -343,80 +341,153 @@ onMounted(() => {
     tl = buildStory({
       ball,
       cam,
-      knight,
       hero,
+      drop: exitFx,
+      fx,
       scenery,
       rim,
       figs: figs as never,
       burst,
       setCaption: (c) => (caption.value = c),
+      setHeroMode: (m) => (heroMode.value = m),
     })
     tl.eventCallback('onComplete', finishIntro)
     tl.play(0)
-    if (import.meta.env.DEV) (window as unknown as { __intro: unknown }).__intro = { tl }
+    if (import.meta.env.DEV) (window as unknown as { __intro: unknown }).__intro = { tl, cam, ball, camLive }
   } else {
-    // sem filme: a bola cai do alto e fica girando
+    // sem filme: a bola cai do alto e para na lateral
     for (const f of Object.values(figs)) f.opacity = 0
-    scenery.opacity = 0
     playing.value = false
-    ball.skinA = ball.skinB = skinIndex('futebol')
-    ball.lift = 1
-    if (!reduced) gsap.from(exitFx, { dy: -0.9, duration: 0.9, ease: 'bounce.out' })
+    if (!reduced) gsap.from(exitFx, { dy: -1.2, duration: 1.1, ease: 'bounce.out' })
     startIdle()
   }
 })
-
-watch(
-  () => props.layout,
-  () => measure(),
-)
 
 onBeforeUnmount(() => {
   gsap.ticker.remove(tick)
   tl?.kill()
   idleLoop?.kill()
-  gsap.killTweensOf([ball, ball.spin, hero, scenery, exitFx, cam, knight, rim])
+  gsap.killTweensOf([ball, ball.spin, hero, scenery, exitFx, cam, rim, fx])
   ro?.disconnect()
   renderer?.dispose()
 })
 
 // cena fixa ----------------------------------------------------------
+/** linha do fundo da quadra (onde o chão encontra a parede) */
+const FAR = GROUND - 70
+const SIDE_FAR = FAR + 16
+const SIDE_NEAR = GROUND + 150
+const MID = (SIDE_FAR + SIDE_NEAR) / 2
+/** linha de quadra perpendicular, em perspectiva leve */
+const slant = (x: number) => `M${x - 16} ${SIDE_FAR} L${x + 30} ${SIDE_NEAR}`
+const halfEllipse = (cx: number, rx: number, ry: number, dir: 1 | -1) =>
+  `M${cx} ${MID - ry} A${rx} ${ry} 0 0 ${dir === -1 ? 0 : 1} ${cx} ${MID + ry}`
+
+interface Venue {
+  id: string
+  from: number
+  to: number
+  wallTop: string
+  wallLow: string
+  floor: string
+  edge: string
+  board: string
+  label: string
+  lines: string
+  paint?: string
+}
+
+const VENUES: Venue[] = [
+  {
+    id: 'futsal',
+    from: -3200,
+    to: SEAMS[0],
+    wallTop: 'oklch(14% 0.03 262)',
+    wallLow: 'oklch(30% 0.07 255)',
+    floor: 'oklch(47% 0.13 252)',
+    edge: 'oklch(62% 0.18 40)',
+    board: 'oklch(66% 0.2 38)',
+    label: 'FUTSAL',
+    lines: [slant(-560), `M-710 ${MID} a150 44 0 1 0 300 0 a150 44 0 1 0 -300 0`, slant(GOAL_FUTSAL), halfEllipse(GOAL_FUTSAL, 280, 62, -1)].join(' '),
+  },
+  {
+    id: 'volei',
+    from: SEAMS[0],
+    to: SEAMS[1],
+    wallTop: 'oklch(14% 0.03 225)',
+    wallLow: 'oklch(31% 0.07 215)',
+    floor: 'oklch(64% 0.15 50)',
+    edge: 'oklch(44% 0.11 250)',
+    board: 'oklch(80% 0.15 88)',
+    label: 'VÔLEI',
+    lines: [slant(NET_V), slant(NET_V - 300), slant(NET_V + 300), slant(NET_V - 900)].join(' '),
+  },
+  {
+    id: 'handebol',
+    from: SEAMS[1],
+    to: SEAMS[2],
+    wallTop: 'oklch(14% 0.03 300)',
+    wallLow: 'oklch(30% 0.08 295)',
+    floor: 'oklch(52% 0.11 165)',
+    edge: 'oklch(42% 0.11 255)',
+    board: 'oklch(68% 0.16 150)',
+    label: 'HANDEBOL',
+    lines: [slant(STATION.handebol - 700), slant(GOAL_HAND), halfEllipse(GOAL_HAND, 330, 60, -1)].join(' '),
+    paint: halfEllipse(GOAL_HAND, 330, 60, -1) + ' Z',
+  },
+  {
+    id: 'tenis',
+    from: SEAMS[2],
+    to: SEAMS[3],
+    wallTop: 'oklch(14% 0.03 160)',
+    wallLow: 'oklch(30% 0.07 155)',
+    floor: 'oklch(50% 0.12 245)',
+    edge: 'oklch(52% 0.11 150)',
+    board: 'oklch(87% 0.17 115)',
+    label: 'TÊNIS',
+    lines: [slant(STATION.tenis + 560), slant(STATION.tenis + 230), slant(STATION.tenis + 890), `M${STATION.tenis + 230} ${MID} H${STATION.tenis + 890}`, slant(STATION.tenis - 420)].join(' '),
+  },
+  {
+    id: 'basquete',
+    from: SEAMS[3],
+    to: 11000,
+    wallTop: 'oklch(13% 0.02 40)',
+    wallLow: 'oklch(29% 0.06 45)',
+    floor: 'oklch(69% 0.1 68)',
+    edge: 'oklch(42% 0.12 30)',
+    board: 'oklch(66% 0.2 38)',
+    label: 'BASQUETE',
+    lines: [slant(RIM.x + 150), `M${RIM.x + 150} ${MID - 40} L${RIM.x - 330} ${MID - 40} L${RIM.x - 300} ${MID + 40} L${RIM.x + 180} ${MID + 40}`, halfEllipse(RIM.x + 120, 640, 68, -1), slant(STATION.basquete - 200)].join(' '),
+    paint: `M${RIM.x + 150} ${MID - 40} L${RIM.x - 330} ${MID - 40} L${RIM.x - 300} ${MID + 40} L${RIM.x + 180} ${MID + 40} Z`,
+  },
+]
+const boardTexts = (v: Venue) => {
+  const out: { x: number; t: string }[] = []
+  for (let x = v.from + 160, i = 0; x < Math.min(v.to, 9000) - 120; x += 460, i++) out.push({ x, t: i % 2 ? 'JOGOS' : v.label })
+  return out
+}
+const lights = (v: Venue) => {
+  const out: number[] = []
+  for (let x = v.from + 240; x < Math.min(v.to, 9000); x += 520) out.push(x)
+  return out
+}
+
 const goal = (x: number, dir: 1 | -1, h = 300, depth = 110) => {
   const top = GROUND - h
   const back = x - dir * depth
   const lines: string[] = []
   for (let i = 1; i < 7; i++) {
     const t = i / 7
-    lines.push(`M${x - dir * depth * t} ${top + 20 * t} L${x - dir * depth * t} ${GROUND}`)
+    lines.push(`M${x - dir * depth * t} ${top + 20 * t} L${x - dir * depth * t} ${GROUND - 4 * t}`)
   }
   for (let i = 1; i < 6; i++) {
     const y = top + ((GROUND - top) * i) / 6
     lines.push(`M${x} ${y} L${back} ${y + 8}`)
   }
-  return { frame: `M${x} ${GROUND} V${top} L${back} ${top + 20} V${GROUND}`, net: lines.join(' ') }
+  return { frame: `M${x} ${GROUND} V${top} L${back} ${top + 20} V${GROUND - 4}`, net: lines.join(' ') }
 }
-const futsalGoal = goal(STATION.futsal + 720, -1)
-const handGoal = goal(STATION.handebol - 560, 1, 300, 120)
-const boardSquares = (() => {
-  const out: { d: string; dark: boolean }[] = []
-  const x0 = BOARD.x - 140
-  const w = 280
-  const depth = 26
-  for (let r = 0; r < 4; r++) {
-    for (let c = 0; c < 8; c++) {
-      const y1 = BOARD.top - depth + (depth / 4) * r
-      const y2 = y1 + depth / 4
-      const skew = (yy: number) => (BOARD.top - yy) * 1.2
-      const xa = x0 + (w / 8) * c
-      const xb = xa + w / 8
-      out.push({
-        d: `M${xa + skew(y1)} ${y1} L${xb + skew(y1)} ${y1} L${xb + skew(y2)} ${y2} L${xa + skew(y2)} ${y2} Z`,
-        dark: (r + c) % 2 === 1,
-      })
-    }
-  }
-  return out
-})()
+const futsalGoal = goal(GOAL_FUTSAL, -1)
+const handGoal = goal(GOAL_HAND, -1, 300, 120)
 const netMesh = (() => {
   const x = RIM.x
   const parts: string[] = []
@@ -430,75 +501,105 @@ const netMesh = (() => {
   parts.push(`M${x - RIM.half * 0.7} ${RIM.y + 52} H${x + RIM.half * 0.7}`)
   return parts.join(' ')
 })()
-const words = [
-  { x: STATION.futsal + 80, t: 'FUTSAL' },
-  { x: STATION.volei + 450, t: 'VÔLEI' },
-  { x: STATION.xadrez + 60, t: 'XADREZ' },
-  { x: STATION.handebol + 200, t: 'HANDEBOL' },
-  { x: STATION.tenis + 300, t: 'TÊNIS' },
-  { x: STATION.basquete + 450, t: 'BASQUETE' },
-]
 </script>
 
 <template>
-  <div ref="root" class="stage" :data-playing="playing || undefined" :data-layout="layout">
+  <div ref="root" class="stage" :data-playing="playing || undefined">
     <svg class="world" :viewBox="`0 0 ${vw.toFixed(2)} ${VH}`" preserveAspectRatio="none" aria-hidden="true">
       <defs>
-        <pattern id="intro-floor" width="140" height="40" patternUnits="userSpaceOnUse">
-          <path d="M0 0H140M0 20H140" class="floor-line" />
+        <linearGradient v-for="v in VENUES" :id="`wall-${v.id}`" :key="v.id" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" :stop-color="v.wallTop" />
+          <stop offset="1" :stop-color="v.wallLow" />
+        </linearGradient>
+        <radialGradient id="intro-glow">
+          <stop offset="0" stop-color="#fff" stop-opacity="0.32" />
+          <stop offset="0.35" stop-color="#fff" stop-opacity="0.08" />
+          <stop offset="1" stop-color="#fff" stop-opacity="0" />
+        </radialGradient>
+        <linearGradient id="intro-beam" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#fff" stop-opacity="0.09" />
+          <stop offset="1" stop-color="#fff" stop-opacity="0" />
+        </linearGradient>
+        <linearGradient id="intro-sheen" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#fff" stop-opacity="0.16" />
+          <stop offset="0.5" stop-color="#fff" stop-opacity="0.02" />
+          <stop offset="1" stop-color="#000" stop-opacity="0.25" />
+        </linearGradient>
+        <linearGradient id="intro-pillar" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="oklch(10% 0.02 262)" stop-opacity="0" />
+          <stop offset="0.3" stop-color="oklch(10% 0.02 262)" />
+          <stop offset="0.7" stop-color="oklch(10% 0.02 262)" />
+          <stop offset="1" stop-color="oklch(10% 0.02 262)" stop-opacity="0" />
+        </linearGradient>
+        <pattern id="intro-crowd" width="46" height="34" patternUnits="userSpaceOnUse">
+          <circle cx="10" cy="9" r="6.5" fill="oklch(88% 0.03 60)" opacity="0.2" />
+          <rect x="2" y="15" width="16" height="17" rx="6" fill="oklch(70% 0.14 30)" opacity="0.2" />
+          <circle cx="33" cy="14" r="6.5" fill="oklch(78% 0.05 50)" opacity="0.18" />
+          <rect x="25" y="20" width="16" height="14" rx="6" fill="oklch(72% 0.1 250)" opacity="0.22" />
+        </pattern>
+        <pattern id="intro-parquet" width="60" height="400" patternUnits="userSpaceOnUse" patternTransform="skewX(14)">
+          <path d="M0 0V400" stroke="oklch(40% 0.06 60)" stroke-opacity="0.22" stroke-width="2" />
+        </pattern>
+        <pattern id="intro-mesh" width="12" height="12" patternUnits="userSpaceOnUse">
+          <path d="M0 0H12M0 0V12" stroke="#fff" stroke-opacity="0.35" stroke-width="1.2" />
         </pattern>
       </defs>
       <g ref="worldG">
         <g ref="sceneryEl" class="scenery">
-          <text v-for="w in words" :key="w.t" :x="w.x" :y="560" class="bg-word" text-anchor="middle">{{ w.t }}</text>
-          <rect x="-3000" :y="GROUND" width="15000" height="900" class="floor" />
-          <rect x="-3000" :y="GROUND + 6" width="15000" height="200" fill="url(#intro-floor)" opacity="0.5" />
-          <line x1="-3000" :y1="GROUND" x2="12000" :y2="GROUND" class="ground" />
+          <g v-for="v in VENUES" :key="v.id">
+            <!-- parede com arquibancada e luzes -->
+            <rect :x="v.from" y="-900" :width="v.to - v.from" :height="FAR + 900" :fill="`url(#wall-${v.id})`" />
+            <rect :x="v.from" y="150" :width="v.to - v.from" :height="FAR - 240" fill="url(#intro-crowd)" opacity="0.7" />
+            <line :x1="v.from" :y1="FAR - 90" :x2="v.to" :y2="FAR - 90" class="rail" />
+            <template v-for="x in lights(v)" :key="x">
+              <path :d="`M${x - 30} -60 L${x + 30} -60 L${x + 230} ${FAR} L${x - 230} ${FAR} Z`" fill="url(#intro-beam)" />
+              <ellipse :cx="x" cy="-40" rx="280" ry="170" fill="url(#intro-glow)" />
+            </template>
+            <!-- placas de LED -->
+            <rect :x="v.from" :y="FAR - 70" :width="v.to - v.from" height="62" :fill="v.board" opacity="0.92" />
+            <rect :x="v.from" :y="FAR - 70" :width="v.to - v.from" height="4" fill="#fff" opacity="0.35" />
+            <text v-for="b in boardTexts(v)" :key="b.x" :x="b.x" :y="FAR - 26" class="board-text">{{ b.t }}</text>
+            <!-- piso: borda, quadra, linhas e brilho -->
+            <rect :x="v.from" :y="FAR - 8" :width="v.to - v.from" height="900" :fill="v.edge" />
+            <rect :x="v.from" :y="SIDE_FAR - 8" :width="v.to - v.from" :height="SIDE_NEAR - SIDE_FAR + 16" :fill="v.floor" />
+            <rect v-if="v.id === 'basquete'" :x="v.from" :y="SIDE_FAR - 8" :width="v.to - v.from" :height="SIDE_NEAR - SIDE_FAR + 16" fill="url(#intro-parquet)" />
+            <path v-if="v.paint" :d="v.paint" :fill="v.edge" opacity="0.55" />
+            <path :d="`M${v.from} ${SIDE_FAR} H${v.to} M${v.from} ${SIDE_NEAR} H${v.to} ${v.lines}`" class="court-line" />
+            <rect :x="v.from" :y="FAR - 8" :width="v.to - v.from" height="420" fill="url(#intro-sheen)" />
+          </g>
+
+          <!-- pilastras entre os ginásios -->
+          <g v-for="x in SEAMS" :key="x">
+            <rect :x="x - 120" y="-900" width="240" height="2400" fill="url(#intro-pillar)" />
+            <line :x1="x" y1="-900" :x2="x" y2="1500" class="seam-line" />
+          </g>
 
           <!-- futsal: gol -->
           <path :d="futsalGoal.net" class="net" />
           <path :d="futsalGoal.frame" class="post" />
 
-          <!-- vôlei: rede vista de lado -->
-          <g class="volley-net">
-            <line :x1="STATION.volei + 700" :y1="GROUND" :x2="STATION.volei + 700" y2="330" class="post" />
-            <path
-              :d="`M${STATION.volei + 700} 352 L${STATION.volei + 760} 330 L${STATION.volei + 760} 430 L${STATION.volei + 700} 452 Z`"
-              class="net-fill"
-            />
-            <line :x1="STATION.volei + 700" y1="352" :x2="STATION.volei + 760" y2="330" class="tape" />
+          <!-- vôlei: rede -->
+          <g>
+            <line :x1="NET_V" :y1="GROUND + 6" :x2="NET_V" y2="300" class="post" />
+            <path :d="`M${NET_V} 330 L${NET_V + 64} 312 L${NET_V + 64} 420 L${NET_V} 438 Z`" fill="url(#intro-mesh)" />
+            <line :x1="NET_V" y1="330" :x2="NET_V + 64" y2="312" class="tape" />
+            <line :x1="NET_V + 64" :y1="GROUND - 20" :x2="NET_V + 64" y2="290" class="post thin" />
           </g>
 
-          <!-- xadrez: mesa, cadeira, tabuleiro -->
-          <g class="chess">
-            <rect :x="BOARD.x - 170" :y="BOARD.top + 6" width="360" height="16" rx="4" class="wood" />
-            <line :x1="BOARD.x - 140" :y1="BOARD.top + 20" :x2="BOARD.x - 140" :y2="GROUND" class="leg" />
-            <line :x1="BOARD.x + 160" :y1="BOARD.top + 20" :x2="BOARD.x + 160" :y2="GROUND" class="leg" />
-            <path v-for="(s, i) in boardSquares" :key="i" :d="s.d" :class="s.dark ? 'sq-dark' : 'sq-light'" />
-            <rect :x="BOARD.x - 140" :y="BOARD.top" width="312" height="8" class="board-edge" />
-            <g class="pawn" :transform="`translate(${BOARD.x - 96} ${BOARD.top - 4})`"><path d="M-10 0h20l-3-8c4-2 6-6 6-10 0-6-5-10-10-10s-10 4-10 10c0 4 2 8 6 10z" /></g>
-            <g class="pawn" :transform="`translate(${BOARD.x + 128} ${BOARD.top - 16}) scale(.9)`"><path d="M-10 0h20l-3-8c4-2 6-6 6-10 0-6-5-10-10-10s-10 4-10 10c0 4 2 8 6 10z" /></g>
-            <g class="pawn dark" :transform="`translate(${BOARD.x + 30} ${BOARD.top - 12}) scale(.95)`"><path d="M-10 0h20l-3-8c4-2 6-6 6-10 0-6-5-10-10-10s-10 4-10 10c0 4 2 8 6 10z" /></g>
-            <!-- cadeira -->
-            <path :d="`M${BOARD.x + 210} ${GROUND} V${GROUND - 80} H${BOARD.x + 300} V${GROUND} M${BOARD.x + 300} ${GROUND - 80} V${GROUND - 220}`" class="chair" />
-          </g>
-
-          <!-- handebol: gol ao fundo -->
+          <!-- handebol: gol -->
           <path :d="handGoal.net" class="net" />
-          <path :d="handGoal.frame" class="post" />
+          <path :d="handGoal.frame" class="post striped" />
 
           <!-- tênis: rede baixa -->
           <g>
-            <line :x1="STATION.tenis + 560" :y1="GROUND" :x2="STATION.tenis + 560" :y2="GROUND - 70" class="post" />
-            <path
-              :d="`M${STATION.tenis + 560} ${GROUND - 64} L${STATION.tenis + 620} ${GROUND - 84} L${STATION.tenis + 620} ${GROUND - 20} L${STATION.tenis + 560} ${GROUND} Z`"
-              class="net-fill"
-            />
+            <line :x1="STATION.tenis + 560" :y1="GROUND + 4" :x2="STATION.tenis + 560" :y2="GROUND - 74" class="post" />
+            <path :d="`M${STATION.tenis + 560} ${GROUND - 66} L${STATION.tenis + 624} ${GROUND - 86} L${STATION.tenis + 624} ${GROUND - 22} L${STATION.tenis + 560} ${GROUND} Z`" fill="url(#intro-mesh)" />
+            <line :x1="STATION.tenis + 560" :y1="GROUND - 66" :x2="STATION.tenis + 624" :y2="GROUND - 86" class="tape" />
           </g>
 
           <!-- basquete: tabela, aro e rede -->
           <g class="hoop">
-            <path :d="`M${RIM.x + 230} ${GROUND} V170 Q${RIM.x + 230} 140 ${RIM.x + 200} 140 H${RIM.x + 70}`" class="pole" />
+            <path :d="`M${RIM.x + 230} ${GROUND + 6} V170 Q${RIM.x + 230} 140 ${RIM.x + 200} 140 H${RIM.x + 70}`" class="pole" />
             <rect :x="RIM.x + 54" y="96" width="14" height="190" rx="3" class="backboard" />
             <rect :x="RIM.x + 56" y="196" width="10" height="70" class="backboard-box" />
             <g ref="rimEl">
@@ -513,19 +614,17 @@ const words = [
         <polyline ref="trailEl" class="trail" points="" />
         <ellipse ref="shadowEl" class="ball-shadow" rx="20" ry="5" />
         <g ref="figLayer" class="figures" />
-        <g ref="knightEl" class="knight" style="display: none">
-          <path
-            d="M-34 0H38V-14H30C30-32 22-46 14-58C30-60 44-72 42-92C40-114 20-130-2-132L-8-146L-16-132C-34-126-46-110-50-92L-54-78C-56-70-48-64-40-68L-24-76C-18-66-22-54-30-42C-38-30-42-18-42-14H-34Z"
-          />
-          <circle cx="4" cy="-104" r="5" class="knight-eye" />
-        </g>
         <g ref="fxLayer" class="fx" />
       </g>
 
       <!-- camada da tela (não segue a câmera) -->
       <g ref="ringEl" class="ring" opacity="0">
         <circle r="146" class="ring-a" />
-        <circle r="170" class="ring-b" />
+        <circle r="172" class="ring-b" />
+        <g ref="loaderEl" opacity="0">
+          <circle r="124" class="loader-track" />
+          <circle r="124" class="loader-arc" pathLength="100" />
+        </g>
       </g>
       <circle v-if="!useGL" ref="fallbackEl" class="fallback-ball" r="0" />
     </svg>
@@ -533,13 +632,12 @@ const words = [
     <canvas v-show="useGL" ref="canvas" class="ball-canvas" aria-hidden="true" />
 
     <div v-if="playing" class="hud">
-      <div class="clock num" aria-hidden="true"><span class="dot" />{{ clock }}</div>
       <button type="button" class="skip" @click="skip">
         Pular
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 5l8 7-8 7zM15 5v14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
       </button>
       <Transition name="cap" mode="out-in">
-        <div v-if="caption" :key="caption.n" class="caption">
+        <div v-if="caption" :key="caption.n + caption.move" class="caption">
           <span class="cap-n num">{{ caption.n }}</span>
           <span class="cap-sport">{{ caption.sport }}</span>
           <span class="cap-move">{{ caption.move }}</span>
@@ -547,21 +645,12 @@ const words = [
       </Transition>
       <div class="bar" aria-hidden="true"><span :style="{ transform: `scaleX(${progress})` }" /></div>
     </div>
-    <p v-else class="now-playing" aria-live="off">
-      <span class="label">em quadra</span>
-      <Transition name="swap" mode="out-in"><span :key="idleSkin" class="now-sport">{{ idleSkin }}</span></Transition>
-    </p>
   </div>
 </template>
 
 <style scoped>
 @layer components {
   .stage {
-    --intro-ink: var(--paper-50);
-    --intro-team-a: var(--court-500);
-    --intro-team-b: oklch(62% 0.15 250);
-    --intro-team-c: oklch(72% 0.15 85);
-    --intro-team-d: oklch(62% 0.16 150);
     position: absolute;
     inset: 0;
     overflow: hidden;
@@ -570,33 +659,25 @@ const words = [
   .world, .ball-canvas { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; }
   .ball-canvas { pointer-events: none; }
 
-  .bg-word { font: 900 300px/1 var(--font-display); fill: none; stroke: oklch(98% 0.006 85 / 0.07); stroke-width: 2; letter-spacing: 0.02em; }
-  .floor { fill: oklch(98% 0.006 85 / 0.035); }
-  .floor-line { stroke: oklch(98% 0.006 85 / 0.06); stroke-width: 1; fill: none; }
-  .ground { stroke: oklch(98% 0.006 85 / 0.35); stroke-width: 3; }
-  .post, .pole { fill: none; stroke: oklch(98% 0.006 85 / 0.75); stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
-  .net { fill: none; stroke: oklch(98% 0.006 85 / 0.22); stroke-width: 2; }
-  .net-fill { fill: oklch(98% 0.006 85 / 0.08); stroke: oklch(98% 0.006 85 / 0.35); stroke-width: 2; }
-  .tape { stroke: var(--paper-50); stroke-width: 6; stroke-linecap: round; }
-  .wood { fill: oklch(55% 0.06 60); }
-  .leg, .chair { fill: none; stroke: oklch(55% 0.06 60); stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
-  .sq-light { fill: oklch(90% 0.03 85); }
-  .sq-dark { fill: oklch(45% 0.05 60); }
-  .board-edge { fill: oklch(35% 0.04 60); }
-  .pawn path { fill: var(--paper-50); }
-  .pawn.dark path { fill: oklch(30% 0.02 262); stroke: var(--paper-50); stroke-width: 1.5; }
-  .backboard { fill: oklch(98% 0.006 85 / 0.9); }
+  .rail { stroke: #fff; stroke-opacity: 0.14; stroke-width: 3; }
+  .board-text { font: 900 34px/1 var(--font-display); letter-spacing: 0.06em; fill: oklch(15% 0.02 262); fill-opacity: 0.55; text-anchor: middle; }
+  .court-line { fill: none; stroke: #fff; stroke-opacity: 0.8; stroke-width: 4; stroke-linejoin: round; }
+  .seam-line { stroke: var(--court-500); stroke-opacity: 0.5; stroke-width: 3; }
+  .post, .pole { fill: none; stroke: oklch(97% 0.008 85); stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
+  .post.thin { stroke-width: 5; stroke-opacity: 0.6; }
+  .post.striped { stroke: oklch(60% 0.2 28); stroke-dasharray: 24 24; }
+  .net { fill: none; stroke: #fff; stroke-opacity: 0.3; stroke-width: 2; }
+  .tape { stroke: oklch(97% 0.008 85); stroke-width: 7; stroke-linecap: round; }
+  .backboard { fill: oklch(98% 0.006 85 / 0.92); }
   .backboard-box { fill: none; stroke: var(--court-500); stroke-width: 3; }
   .rim { stroke: var(--court-500); stroke-width: 7; stroke-linecap: round; }
-  .hoop-net { fill: none; stroke: oklch(98% 0.006 85 / 0.7); stroke-width: 2.5; stroke-linecap: round; }
+  .hoop-net { fill: none; stroke: oklch(98% 0.006 85 / 0.75); stroke-width: 2.5; stroke-linecap: round; }
 
   .trail { fill: none; stroke: var(--paper-50); stroke-linecap: round; stroke-linejoin: round; transition: opacity 0.15s; }
-  .ball-shadow { fill: oklch(10% 0.02 262); }
-  .figures :deep(.fig-shadow) { fill: oklch(10% 0.02 262); }
-  .knight path { fill: var(--paper-50); }
-  .knight-eye { fill: var(--ink-900); }
-  .fx :deep(.fx-ring) { fill: none; stroke: var(--court-500); stroke-width: 4; }
-  .fx :deep(.fx-ray) { stroke: var(--paper-50); stroke-width: 5; stroke-linecap: round; }
+  .ball-shadow { fill: oklch(8% 0.02 262); }
+  .figures :deep(.fig-shadow) { fill: oklch(8% 0.02 262); }
+  .fx :deep(.fx-ring) { fill: none; stroke: #fff; stroke-opacity: 0.9; stroke-width: 3; }
+  .fx :deep(.fx-ray) { stroke: var(--court-500); stroke-width: 4; stroke-linecap: round; }
   .ring { pointer-events: none; }
   .ring-a { fill: none; stroke: var(--court-500); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
   .ring-b {
@@ -609,28 +690,14 @@ const words = [
     animation: ring-spin 40s linear infinite;
   }
   @keyframes ring-spin { to { rotate: 360deg; } }
+  .loader-track { fill: none; stroke: oklch(98% 0.006 85 / 0.12); stroke-width: 3; vector-effect: non-scaling-stroke; }
+  .loader-arc { fill: none; stroke: var(--court-500); stroke-width: 3.5; stroke-linecap: round; stroke-dasharray: 22 78; vector-effect: non-scaling-stroke; }
   .fallback-ball { stroke: var(--ink-900); stroke-width: 2; }
 
   .hud { position: absolute; inset: 0; pointer-events: none; }
-  .clock {
-    position: absolute;
-    inset-block-start: max(var(--space-5), env(safe-area-inset-top));
-    inset-inline-start: var(--gutter);
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    padding: 0.4rem 0.7rem;
-    font: 700 0.85rem / 1 var(--font-mono);
-    letter-spacing: 0.08em;
-    color: var(--paper-50);
-    background: oklch(10% 0.02 262 / 0.6);
-    border: 1px solid oklch(98% 0.006 85 / 0.2);
-    border-radius: var(--radius-sm);
-  }
-  .dot { inline-size: 0.5rem; block-size: 0.5rem; border-radius: 50%; background: var(--color-live); animation: blink 1.2s infinite; }
-  @keyframes blink { 50% { opacity: 0.25; } }
   .skip {
     position: absolute;
+    z-index: 2;
     inset-block-start: max(var(--space-5), env(safe-area-inset-top));
     inset-inline-end: var(--gutter);
     display: inline-flex;
@@ -639,27 +706,30 @@ const words = [
     min-block-size: var(--touch);
     padding-inline: var(--space-4);
     font: 700 var(--text-sm) / 1 var(--font-text);
-    color: var(--ink-900);
-    background: var(--paper-50);
+    color: var(--paper-50);
+    background: oklch(98% 0.006 85 / 0.1);
+    border: 1px solid oklch(98% 0.006 85 / 0.3);
     border-radius: var(--radius-full);
-    box-shadow: 3px 3px 0 var(--court-500);
+    backdrop-filter: blur(6px);
     pointer-events: auto;
-    transition: transform var(--dur-fast) var(--ease-out);
+    cursor: pointer;
+    transition: background var(--dur-fast) var(--ease-ui), transform var(--dur-fast) var(--ease-out);
   }
-  .skip:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--court-500); }
+  .skip:hover { background: oklch(98% 0.006 85 / 0.2); }
+  .skip:active { transform: scale(0.97); }
   .caption {
     position: absolute;
     inset-inline-start: var(--gutter);
-    inset-block-end: calc(var(--space-12) + env(safe-area-inset-bottom));
+    inset-block-end: calc(var(--space-8) + env(safe-area-inset-bottom));
     display: grid;
     grid-template-columns: auto 1fr;
     column-gap: var(--space-3);
     align-items: end;
   }
-  .cap-n { grid-row: span 2; font: 900 clamp(3rem, 2rem + 4vw, 6rem) / 0.8 var(--font-display); color: var(--court-500); }
-  .cap-sport { font: 900 clamp(2rem, 1.4rem + 3vw, 4rem) / 0.85 var(--font-display); text-transform: uppercase; }
-  .cap-move { font: 700 clamp(0.85rem, 0.75rem + 0.4vw, 1.1rem) / 1.2 var(--font-mono); text-transform: uppercase; letter-spacing: 0.14em; color: oklch(98% 0.006 85 / 0.7); }
-  .bar { position: absolute; inset-inline: 0; inset-block-end: 0; block-size: 4px; background: oklch(98% 0.006 85 / 0.1); }
+  .cap-n { grid-row: span 2; font: 900 clamp(2.2rem, 1.6rem + 2.4vw, 3.8rem) / 0.8 var(--font-display); color: var(--court-500); }
+  .cap-sport { font: 900 clamp(1.5rem, 1.1rem + 1.8vw, 2.6rem) / 0.85 var(--font-display); text-transform: uppercase; }
+  .cap-move { font: 700 clamp(0.75rem, 0.7rem + 0.3vw, 0.95rem) / 1.2 var(--font-mono); text-transform: uppercase; letter-spacing: 0.14em; color: oklch(98% 0.006 85 / 0.7); }
+  .bar { position: absolute; inset-inline: 0; inset-block-end: 0; block-size: 3px; background: oklch(98% 0.006 85 / 0.08); }
   .bar span { display: block; block-size: 100%; background: var(--court-500); transform-origin: left; }
 
   .cap-enter-active { transition: opacity 0.35s var(--ease-out), translate 0.5s var(--ease-out), clip-path 0.5s var(--ease-out); }
@@ -667,25 +737,8 @@ const words = [
   .cap-enter-from { opacity: 0; translate: 0 24px; clip-path: inset(0 0 100% 0); }
   .cap-leave-to { opacity: 0; translate: 0 -12px; }
 
-  .now-playing {
-    position: absolute;
-    display: grid;
-    justify-items: center;
-    gap: 0.2rem;
-    inset-inline: 0;
-    inset-block-start: max(var(--space-5), env(safe-area-inset-top));
-    text-align: center;
-    pointer-events: none;
-  }
-  .now-playing .label { color: oklch(98% 0.006 85 / 0.55); }
-  .now-sport { font: 800 var(--text-md) / 1 var(--font-display); text-transform: uppercase; letter-spacing: 0.08em; color: var(--court-500); }
-  .stage[data-layout="panel"] .now-playing { inset-inline: var(--gutter) auto; justify-items: start; }
-  .swap-enter-active, .swap-leave-active { transition: opacity 0.25s ease, translate 0.3s var(--ease-out); }
-  .swap-enter-from { opacity: 0; translate: 0 8px; }
-  .swap-leave-to { opacity: 0; translate: 0 -8px; }
-
   @media (prefers-reduced-motion: reduce) {
-    .ring-b, .dot { animation: none; }
+    .ring-b { animation: none; }
   }
 }
 </style>

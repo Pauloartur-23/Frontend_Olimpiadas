@@ -80,13 +80,27 @@ function rot(x: number, y: number, deg: number): [number, number] {
 
 export type Point = 'hip' | 'neck' | 'head' | 'handL' | 'handR' | 'footL' | 'footR' | 'kneeR' | 'elbowR' | 'foreR' | 'foreL'
 
+export type Hair = 'short' | 'curly' | 'bun' | 'pony' | 'buzz'
+
 export interface FigureOptions {
+  /** camisa */
   jersey: string
-  limb?: string
+  /** calção */
+  shorts?: string
+  /** meião */
+  socks?: string
+  /** detalhe da camisa (gola e faixa lateral) */
+  trim?: string
+  skin?: string
+  hair?: Hair
+  hairColor?: string
   facing?: 1 | -1
   racket?: boolean
   x?: number
 }
+
+/** Cor mais escura para o lado de trás do corpo (dá profundidade sem transparência). */
+const back = (c: string) => `color-mix(in oklch, ${c} 68%, #070a14)`
 
 export class Figure {
   readonly root: SVGGElement
@@ -108,36 +122,59 @@ export class Figure {
   constructor(parent: SVGGElement, opts: FigureOptions) {
     this.x = opts.x ?? 0
     this.facing = opts.facing ?? 1
-    const limb = opts.limb ?? 'var(--intro-ink, #F6F2EA)'
+    const skin = opts.skin ?? 'oklch(72% 0.08 55)'
+    const shorts = opts.shorts ?? 'oklch(24% 0.03 262)'
+    const socks = opts.socks ?? opts.jersey
+    const trim = opts.trim ?? 'oklch(97% 0.01 85)'
+    const hairColor = opts.hairColor ?? 'oklch(22% 0.02 50)'
     this.shadow = el('ellipse', { class: 'fig-shadow', rx: 60, ry: 9, cy: GROUND + 2 }, parent)
     this.root = el('g', { class: 'fig' }, parent)
     this.body = el('g', {}, this.root)
 
-    const line = (g: SVGGElement, len: number, w: number, color: string, extra: Record<string, string | number> = {}) =>
-      el('line', { x1: 0, y1: 0, x2: 0, y2: len, stroke: color, 'stroke-width': w, 'stroke-linecap': 'round', ...extra }, g)
+    const line = (g: SVGGElement, y1: number, y2: number, w: number, color: string) => {
+      const l = el('line', { x1: 0, y1, x2: 0, y2, 'stroke-width': w, 'stroke-linecap': 'round' }, g)
+      l.style.stroke = color
+      return l
+    }
+    const fill = (node: SVGElement, color: string) => {
+      node.style.fill = color
+      return node
+    }
 
-    const legs = (side: 'L' | 'R', back: boolean) => {
-      const hip = el('g', { opacity: back ? 0.55 : 1 }, this.body)
-      line(hip, BONES.thigh, 25, limb)
+    const legs = (side: 'L' | 'R', isBack: boolean) => {
+      const c = (col: string) => (isBack ? back(col) : col)
+      const hip = el('g', {}, this.body)
+      line(hip, 0, BONES.thigh, 24, c(skin))
+      // calção: cobre a metade de cima da coxa
+      line(hip, -2, BONES.thigh * 0.5, 31, c(shorts))
       const knee = el('g', {}, hip)
-      line(knee, BONES.shin, 23, limb)
+      line(knee, 0, BONES.shin, 21, c(skin))
+      line(knee, BONES.shin * 0.42, BONES.shin - 4, 23, c(socks))
+      // chuteira: bico para a frente
+      const sh = BONES.shin
+      fill(el('path', { d: `M-11 ${sh - 8} Q-13 ${sh + 10} -2 ${sh + 10} L25 ${sh + 10} Q31 ${sh + 9} 28 ${sh + 1} Q24 ${sh - 4} 10 ${sh - 7} Z` }, knee), c('oklch(96% 0.01 85)'))
+      fill(el('path', { d: `M-12 ${sh + 6} L29 ${sh + 6} L28 ${sh + 10} L-3 ${sh + 11} Q-12 ${sh + 10} -12 ${sh + 6} Z` }, knee), c(opts.jersey))
       this.g[`hip${side}`] = hip
       this.g[`knee${side}`] = knee
     }
-    const arms = (side: 'L' | 'R', back: boolean, torso: SVGGElement) => {
-      const sh = el('g', { opacity: back ? 0.55 : 1 }, torso)
-      line(sh, BONES.upper, 21, limb)
+    const arms = (side: 'L' | 'R', isBack: boolean, torso: SVGGElement) => {
+      const c = (col: string) => (isBack ? back(col) : col)
+      const sh = el('g', {}, torso)
+      line(sh, 0, BONES.upper, 19, c(skin))
+      // manga curta
+      line(sh, -4, BONES.upper * 0.42, 26, c(opts.jersey))
       const elb = el('g', {}, sh)
-      line(elb, BONES.fore, 19, limb)
+      line(elb, 0, BONES.fore, 17, c(skin))
+      fill(el('circle', { cx: 0, cy: BONES.fore + 3, r: 10.5 }, elb), c(skin))
       this.g[`sh${side}`] = sh
       this.g[`elb${side}`] = elb
       if (side === 'R' && opts.racket) {
         const r = el('g', { class: 'racket' }, elb)
-        el('line', { x1: 0, y1: BONES.fore, x2: 0, y2: BONES.fore + 46, stroke: limb, 'stroke-width': 7, 'stroke-linecap': 'round' }, r)
-        el('ellipse', { cx: 0, cy: BONES.fore + 84, rx: 25, ry: 37, fill: 'none', stroke: limb, 'stroke-width': 7 }, r)
-        for (let i = -2; i <= 2; i++) {
-          el('line', { x1: i * 9, y1: BONES.fore + 52, x2: i * 9, y2: BONES.fore + 116, stroke: limb, 'stroke-width': 1.5, opacity: 0.5 }, r)
-        }
+        const frame = 'oklch(30% 0.03 262)'
+        line(r, BONES.fore, BONES.fore + 44, 7, frame)
+        const head = el('ellipse', { cx: 0, cy: BONES.fore + 82, rx: 25, ry: 37, fill: 'none', 'stroke-width': 6 }, r)
+        head.style.stroke = frame
+        fill(el('ellipse', { cx: 0, cy: BONES.fore + 82, rx: 21, ry: 33, opacity: 0.22 }, r), 'oklch(97% 0.01 85)')
       }
     }
 
@@ -145,17 +182,64 @@ export class Figure {
     const torso = el('g', {}, this.body)
     this.g.torso = torso
     arms('L', true, torso)
-    line(torso, -BONES.torso + 6, 34, opts.jersey, { y1: -4 })
-    // número da camisa: uma faixa clara no peito dá leitura de uniforme
-    el('line', { x1: 0, y1: -70, x2: 0, y2: -46, stroke: 'rgba(255,255,255,.28)', 'stroke-width': 10, 'stroke-linecap': 'round' }, torso)
+    // tronco: cintura um pouco mais fina que o peito
+    const T = BONES.torso
+    fill(el('path', { d: `M-19 6 L19 6 L25 ${-T + 30} Q26 ${-T + 2} 4 ${-T - 2} L-6 ${-T - 2} Q-27 ${-T + 2} -25 ${-T + 30} Z` }, torso), opts.jersey)
+    // faixa lateral e gola
+    const stripe = el('path', { d: `M14 2 L20 ${-T + 28}`, 'stroke-width': 6, 'stroke-linecap': 'round', fill: 'none' }, torso)
+    stripe.style.stroke = trim
+    const collar = el('path', { d: `M-8 ${-T + 2} Q2 ${-T + 10} 10 ${-T + 1}`, 'stroke-width': 4, 'stroke-linecap': 'round', fill: 'none' }, torso)
+    collar.style.stroke = trim
+    // barra do calção por cima da cintura
+    fill(el('rect', { x: -21, y: -6, width: 42, height: 16, rx: 7 }, torso), shorts)
+
     const head = el('g', {}, torso)
-    el('circle', { cx: 0, cy: -BONES.neck, r: BONES.head, fill: limb }, head)
+    line(head, -2, -BONES.neck + 10, 15, skin)
+    const cy = -BONES.neck
+    const R = BONES.head
+    fill(el('circle', { cx: 0, cy, r: R }, head), skin)
+    // orelha
+    fill(el('circle', { cx: -4, cy: cy + 3, r: 5.5 }, head), back(skin))
+    this.hair(head, opts.hair ?? 'short', hairColor, cy, R)
     this.g.head = head
     legs('R', false)
     // braço da frente por cima do tronco
     arms('R', false, torso)
     // as pernas precisam ficar presas ao quadril (fora do tronco)
     this.body.appendChild(this.g.hipR)
+  }
+
+  private hair(g: SVGGElement, style: Hair, color: string, cy: number, R: number) {
+    const P = (deg: number, r: number): string => {
+      const a = (deg * Math.PI) / 180
+      return `${(Math.cos(a) * r).toFixed(2)} ${(cy - Math.sin(a) * r).toFixed(2)}`
+    }
+    const paint = (node: SVGElement) => {
+      node.style.fill = color
+      return node
+    }
+    const r = R + 2.5
+    const cap = (from: number, to: number, hairline: [number, number]) =>
+      paint(el('path', { d: `M${P(from, r)} A${r} ${r} 0 0 1 ${P(to, r)} Q${hairline[0]} ${hairline[1]} ${P(from, r)} Z` }, g))
+
+    if (style === 'curly') {
+      for (let deg = 25; deg <= 215; deg += 19) {
+        const a = (deg * Math.PI) / 180
+        paint(el('circle', { cx: Math.cos(a) * (R - 1), cy: cy - Math.sin(a) * (R - 1), r: 9.5 }, g))
+      }
+      cap(205, 30, [-2, cy - 4])
+      return
+    }
+    if (style === 'buzz') {
+      cap(195, 40, [2, cy - 10]).setAttribute('opacity', '0.85')
+      return
+    }
+    cap(205, 32, [4, cy - 8])
+    if (style === 'bun') paint(el('circle', { cx: -R * 0.62, cy: cy - R * 0.9, r: 10 }, g))
+    if (style === 'pony') {
+      const tail = el('path', { d: `M${P(170, R)} Q${-R - 22} ${cy + 4} ${-R - 12} ${cy + 30}`, fill: 'none', 'stroke-width': 11, 'stroke-linecap': 'round' }, g)
+      tail.style.stroke = color
+    }
   }
 
   /** Pose final do quadro, misturando a pose com o ciclo de corrida. */

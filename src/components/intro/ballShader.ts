@@ -18,7 +18,7 @@ export const SKIN_LABEL: Record<Skin, string> = {
 
 /** Cor média de cada bola, usada no fallback sem WebGL e no brilho do chão. */
 export const SKIN_TINT: Record<Skin, string> = {
-  futsal: '#F4EFE6',
+  futsal: '#1B1D22',
   volei: '#F2C230',
   handebol: '#2F6BD8',
   tenis: '#D8E83A',
@@ -29,10 +29,19 @@ export const SKIN_TINT: Record<Skin, string> = {
 export const vertexShader = /* glsl */ `
 varying vec3 vObjN;
 varying vec3 vViewN;
+uniform float uSquash;
+uniform vec2 uSqDir;
 void main() {
   vObjN = normalize(position);
   vViewN = normalize(normalMatrix * normal);
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  // amassado: achata ao longo de uSqDir (na tela) e alarga na perpendicular
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vec4 c = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+  vec2 d = mv.xy - c.xy;
+  float along = dot(d, uSqDir);
+  vec2 perp = d - uSqDir * along;
+  d = uSqDir * along * (1.0 - uSquash) + perp * (1.0 + uSquash * 0.55);
+  gl_Position = projectionMatrix * vec4(c.xy + d, mv.z, 1.0);
 }
 `
 
@@ -114,11 +123,17 @@ vec3 skinColor(float s, vec3 p) {
   vec3 paper = hex(246.0, 242.0, 234.0);
   vec3 orange = hex(240.0, 100.0, 44.0);
 
-  if (s < 0.5 || s > 4.5) {
-    // 0 futsal (gomos laranja) e 5 futebol (gomos pretos)
+  if (s < 0.5) {
+    // futsal: bola toda preta, pentágonos grafite e costuras laranja
     vec2 g = soccer(p);
-    vec3 pent = s < 0.5 ? orange : ink;
-    vec3 col = g.x < 0.5 ? pent : paper;
+    vec3 col = g.x < 0.5 ? hex(44.0, 46.0, 54.0) : hex(18.0, 19.0, 23.0);
+    col = mix(col, orange, seamLine(g.y, 0.016));
+    return col;
+  }
+  if (s > 4.5) {
+    // futebol: clássica branca com pentágonos pretos
+    vec2 g = soccer(p);
+    vec3 col = g.x < 0.5 ? ink : paper;
     col = mix(col, hex(120.0, 118.0, 116.0), seamLine(g.y, 0.009));
     return col;
   }
@@ -177,7 +192,7 @@ void main() {
   float rim = pow(1.0 - max(n.z, 0.0), 2.6);
 
   vec3 lit = col * (0.34 + 0.78 * diff);
-  lit += spec * 0.28;
+  lit += spec * (uSkinA < 0.5 && uMix < 0.5 ? 0.55 : 0.28);
   lit += uRim * rim * 0.55;
   lit = mix(lit, vec3(1.0), uFlash);
   gl_FragColor = vec4(lit, 1.0);
