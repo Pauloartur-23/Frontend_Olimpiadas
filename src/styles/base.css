@@ -1,0 +1,30 @@
+@layer base {
+  html { color-scheme: light dark; -webkit-tap-highlight-color: transparent; }
+  body {
+    background: var(--color-bg);
+    color: var(--color-text);
+    font: var(--text-md) / var(--leading-text) var(--font-text);
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    font-weight: 800;
+    line-height: var(--leading-tight);
+    letter-spacing: var(--tracking-display);
+    text-transform: uppercase;
+    text-wrap: balance;
+  }
+  p { text-wrap: pretty; max-inline-size: var(--measure); }
+  ::selection { background: var(--color-accent); color: var(--color-on-accent); }
+  :focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; border-radius: var(--radius-sm); }
+  a { text-underline-offset: 0.2em; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

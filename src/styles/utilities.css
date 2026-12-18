@@ -1,0 +1,14 @@
+@layer utilities {
+  .visually-hidden {
+    position: absolute !important; inline-size: 1px; block-size: 1px; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap;
+  }
+  .label {
+    font: 600 var(--text-xs) / 1.2 var(--font-mono);
+    letter-spacing: var(--tracking-label);
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+  }
+  .muted { color: var(--color-text-muted); }
+  .num { font-variant-numeric: tabular-nums; }
+}
