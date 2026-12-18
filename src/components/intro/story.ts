@@ -150,9 +150,9 @@ export function buildStory(ctx: StoryContext): gsap.core.Timeline {
     tl.fromTo(cam, { shake: amount }, { shake: 0, duration: 0.6, ease: 'power3.out', immediateRender: false }, at)
   }
   /** zoom de impacto: aproxima antes do lance e solta depois */
-  const punch = (at: number, zoom: number, back: number, inDur = 0.45, hold = 0.15, leadAfter = 200) => {
+  const punch = (at: number, zoom: number, back: number, inDur = 0.45, hold = 0.15, leadAfter = 200, leadIn = 0) => {
     // centraliza o lance e aproxima
-    tl.to(cam, { zoom, lead: 0, duration: inDur, ease: 'power2.inOut' }, at - inDur)
+    tl.to(cam, { zoom, lead: leadIn, duration: inDur, ease: 'power2.inOut' }, at - inDur)
     tl.to(cam, { zoom: back, lead: leadAfter, duration: 0.9, ease: 'power2.inOut' }, at + hold)
   }
   const deg = (dx: number, dy: number) => (Math.atan2(dy, dx) * 180) / Math.PI
@@ -202,7 +202,7 @@ export function buildStory(ctx: StoryContext): gsap.core.Timeline {
   to(K, 5.18, kStrike, kickAt - 5.18, 'power3.in')
   move(K, 5.12, { air: 66 }, kickAt - 5.12, 'power2.out')
   tl.set(cam, { follow: 1, lead: 0 }, 4.3)
-  punch(kickAt, 2.5, 0.95, 0.6, 0.12, 240)
+  punch(kickAt, 2.5, 0.95, 0.6, 0.12, 240, -110)
   slowmo(kickAt - 0.1, 1.05, 0.16)
   squash(kickAt, 0.42, deg(1, -0.55), 0.7)
   burst(kickAt, () => [ball.x, ball.y], 1.1)

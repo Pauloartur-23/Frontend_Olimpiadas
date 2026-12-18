@@ -163,7 +163,9 @@ function tick(time: number) {
   const hw = hero.w
   // tela em pé (celular): afasta a câmera para caber o atleta e a bola
   const fit = Math.min(1, Math.max(0.52, vw.value / 1150))
-  const zoom = Math.exp(Math.log(cam.zoom * fit) * (1 - hw) + Math.log(heroZoom) * hw)
+  // no celular o zoom de impacto é mais contido, para o atleta não sair da tela
+  const camZoom = cam.zoom > 1 ? 1 + (cam.zoom - 1) * fit : cam.zoom
+  const zoom = Math.exp(Math.log(camZoom * fit) * (1 - hw) + Math.log(heroZoom) * hw)
   const shakeX = cam.shake ? (Math.random() - 0.5) * cam.shake : 0
   const shakeY = cam.shake ? (Math.random() - 0.5) * cam.shake : 0
   camLive.x = cam.x * (1 - hw) + heroCamX * hw + shakeX
