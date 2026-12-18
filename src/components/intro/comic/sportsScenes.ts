@@ -272,7 +272,7 @@ export function buildBasquete(ctx: SceneCtx, a: BasketArt) {
   const dunk = 1.85
   slowmo(ctx, tl, dunk - 0.06, 0.9, 0.12)
   tl.to(ball, { x: rim.x, z: rim.z, duration: 0.08, ease: 'power2.in' }, dunk)
-  tl.to(ball, { y: rim.y - 1.15, duration: 0.32, ease: 'power2.in' }, dunk)
+  tl.to(ball, { y: rim.y - 1.15, duration: 0.48, ease: 'power1.in' }, dunk)
   impact(ctx, tl, dunk + 0.06, { x: rim.x, y: rim.y, text: 'BAM!', squashDeg: 270, squash: 0.35 })
   tl.to(ball.spin, { x: -10, y: 0, z: 0, duration: 0.05 }, dunk)
   // a rede estica e o aro balança
@@ -282,9 +282,9 @@ export function buildBasquete(ctx: SceneCtx, a: BasketArt) {
   tl.to(rig, { yaw: -10, pitch: -6, roll: -3, dist: 5.8, duration: 0.6, ease: 'sine.inOut' }, dunk + 0.05)
 
   // ele fica pendurado um instante e desce; a bola quica no chão
-  tl.to(ball, { y: R, duration: 0.35, ease: 'power2.in' }, dunk + 0.32)
-  tl.to(ball, { keyframes: [{ y: 1.4, duration: 0.3, ease: 'power2.out' }, { y: R, duration: 0.3, ease: 'power2.in' }, { y: 0.7, duration: 0.2, ease: 'power2.out' }, { y: R, duration: 0.2, ease: 'power2.in' }] }, dunk + 0.67)
-  tl.to(ball, { x: rim.x - 1.6, z: 1.5, duration: 1.0, ease: 'none' }, dunk + 0.67)
+  tl.to(ball, { y: R, duration: 0.3, ease: 'power2.in' }, dunk + 0.48)
+  tl.to(ball, { keyframes: [{ y: 1.4, duration: 0.3, ease: 'power2.out' }, { y: R, duration: 0.3, ease: 'power2.in' }, { y: 0.7, duration: 0.2, ease: 'power2.out' }, { y: R, duration: 0.2, ease: 'power2.in' }] }, dunk + 0.78)
+  tl.to(ball, { x: rim.x - 1.6, z: 1.5, duration: 1.0, ease: 'none' }, dunk + 0.78)
   frameAt(tl, stage, P, dunk + 0.45, 5)
   tl.to(P.pos, { y: 0, duration: 0.35, ease: 'power2.in' }, dunk + 0.45)
   if (splash) tl.to(splash.pos, { opacity: 0, duration: 0.4 }, dunk + 0.4)
