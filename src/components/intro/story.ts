@@ -159,7 +159,7 @@ export function buildStory(ctx: StoryContext): gsap.core.Timeline {
 
   for (const f of Object.values(figs)) f.opacity = 0
 
-  // ───────── 0. Carregando: a bola preta cai do alto e gira no centro ─────────
+  // ───────── 0. Carregando: a bola cai do alto e gira no centro ─────────
   ctx.setHeroMode('center')
   tl.set(cam, { x: -90, y: 470, zoom: 1.15, follow: 0, lead: 0 }, 0)
   tl.set(ball, { x: 0, y: 300, r: BALL_R }, 0)
@@ -414,7 +414,7 @@ export function buildStory(ctx: StoryContext): gsap.core.Timeline {
   hop(fallAt + 0.92, RIM.x - 260, 70, 0.4)
   spin(fallAt + 0.32, 0, 0, 5, 0.3)
 
-  // ───────── 6. Final: a bola volta a ser a preta e vai para a lateral ─────────
+  // ───────── 6. Final: a bola volta a ser a de futsal e vai para a lateral ─────────
   const finale = fallAt + 1.4
   caption(finale - 0.1, null)
   tl.call(() => ctx.setHeroMode('side'), [], finale)

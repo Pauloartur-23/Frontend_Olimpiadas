@@ -254,7 +254,7 @@ function startIdle() {
   ball.spin.x = 0.25
   ball.spin.y = reduced ? 0 : 1.1
   ball.spin.z = 0.1
-  const order = ['futsal', 'futebol', 'volei', 'basquete', 'handebol', 'tenis'] as const
+  const order = ['futsal', 'volei', 'basquete', 'handebol', 'tenis'] as const
   let i = Math.max(0, order.indexOf(SKINS[ball.skinA] as (typeof order)[number]))
   const next = () => {
     i = (i + 1) % order.length

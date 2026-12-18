@@ -18,7 +18,7 @@ export const SKIN_LABEL: Record<Skin, string> = {
 
 /** Cor média de cada bola, usada no fallback sem WebGL e no brilho do chão. */
 export const SKIN_TINT: Record<Skin, string> = {
-  futsal: '#1B1D22',
+  futsal: '#F4EFE6',
   volei: '#F2C230',
   handebol: '#2F6BD8',
   tenis: '#D8E83A',
@@ -124,10 +124,10 @@ vec3 skinColor(float s, vec3 p) {
   vec3 orange = hex(240.0, 100.0, 44.0);
 
   if (s < 0.5) {
-    // futsal: bola toda preta, pentágonos grafite e costuras laranja
+    // futsal: a clássica preta e branca, com costuras um pouco mais marcadas
     vec2 g = soccer(p);
-    vec3 col = g.x < 0.5 ? hex(44.0, 46.0, 54.0) : hex(18.0, 19.0, 23.0);
-    col = mix(col, orange, seamLine(g.y, 0.016));
+    vec3 col = g.x < 0.5 ? hex(20.0, 21.0, 26.0) : paper;
+    col = mix(col, hex(70.0, 72.0, 80.0), seamLine(g.y, 0.011));
     return col;
   }
   if (s > 4.5) {
@@ -192,7 +192,7 @@ void main() {
   float rim = pow(1.0 - max(n.z, 0.0), 2.6);
 
   vec3 lit = col * (0.34 + 0.78 * diff);
-  lit += spec * (uSkinA < 0.5 && uMix < 0.5 ? 0.55 : 0.28);
+  lit += spec * 0.32;
   lit += uRim * rim * 0.55;
   lit = mix(lit, vec3(1.0), uFlash);
   gl_FragColor = vec4(lit, 1.0);
