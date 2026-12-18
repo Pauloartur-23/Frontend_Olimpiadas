@@ -262,6 +262,13 @@ export class ComicStage {
     }
   }
 
+  /**
+   * "Cola" a bola num ponto do desenho (u, v em frações do quadro, 0,0 = canto de baixo à esquerda).
+   * Com w = 1 a bola fica encostada ali mesmo quando a câmera gira; com 0 ela segue o próprio caminho.
+   */
+  readonly glue = { sprite: null as Sprite | null, u: 0.5, v: 0.5, w: 0 }
+  private glueP = new Vector3()
+
   /** Onde um ponto do mundo aparece na tela, em px. */
   project(x: number, y: number, z: number): [number, number] {
     const v = new Vector3(x, y, z).project(this.camera)
@@ -281,6 +288,21 @@ export class ComicStage {
     }
 
     const b = this.ball
+    const g = this.glue
+    if (g.sprite && g.w > 0) {
+      const m = g.sprite.mesh
+      m.updateMatrixWorld()
+      const geo = m.geometry as PlaneGeometry
+      const aspect = geo.parameters.height
+      const y0 = g.sprite.anchor === 'bottom' ? 0 : -aspect / 2
+      this.glueP.set(g.u - 0.5, y0 + g.v * aspect, 0.02)
+      m.localToWorld(this.glueP)
+      // a bola encosta por cima do ponto, não atravessa o desenho
+      this.glueP.y += b.r * 0.9
+      b.x += (this.glueP.x - b.x) * g.w
+      b.y += (this.glueP.y - b.y) * g.w
+      b.z += (this.glueP.z - b.z) * g.w
+    }
     const k = dt * this.timeScale
     const a = Math.hypot(b.spin.x, b.spin.y, b.spin.z) * k
     if (a > 1e-6) {

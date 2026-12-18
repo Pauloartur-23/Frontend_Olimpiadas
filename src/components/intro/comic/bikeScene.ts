@@ -23,8 +23,10 @@ export interface ComicFx {
  * Onde a bola encosta no pé na pose de contato, em frações do quadro
  * (0,0 = canto de baixo à esquerda). Ajustado quando a arte chega.
  */
-export const BIKE_CONTACT = { u: 0.84, v: 0.74 }
-const ATHLETE_W = 2.1
+export const BIKE_CONTACT = { u: 0.826, v: 0.715 }
+/** maior que um atleta real de propósito: a quadra fica em segundo plano */
+const ATHLETE_W = 2.8
+const BALL_R = 0.17
 /** onde o atleta para e quanto ele sobe no salto */
 const JUMP_X = -0.6
 const LIFT = 0.55
@@ -63,7 +65,7 @@ export function buildBike(stage: ComicStage, a: BikeAssets, fx: ComicFx) {
 
   // ───── abertura do lance: câmera baixa, de lado, girando devagar ─────
   tl.set(rig, { tx: -1.2, ty: 1.3, tz: 0, yaw: -28, pitch: 3, dist: 10.5, roll: -2, fov: 30 }, 0)
-  tl.set(ball, { x: 4.5, y: 4.2, z: 0.25, r: 0.13, visible: true, skinA: skinIndex('futsal'), skinB: skinIndex('futsal'), mix: 0 }, 0)
+  tl.set(ball, { x: 4.5, y: 4.2, z: 0.25, r: BALL_R, visible: true, skinA: skinIndex('futsal'), skinB: skinIndex('futsal'), mix: 0 }, 0)
   tl.set(ball.spin, { x: 0.4, y: 5, z: 0.3 }, 0)
   tl.call(() => fx.caption({ n: '01', sport: 'Futsal', move: 'bicicleta' }), [], 0.3)
   frame(0, 0)
@@ -82,12 +84,15 @@ export function buildBike(stage: ComicStage, a: BikeAssets, fx: ComicFx) {
   // ───── no ar, tesoura: a câmera gira por baixo e aproxima ─────
   frame(1.25, 2)
   tl.to(P.pos, { y: LIFT, rot: 0, duration: 0.45, ease: 'power2.out' }, 1.2)
-  tl.to(rig, { yaw: 22, pitch: -6, dist: 4.6, tx: contact.x - 0.2, ty: contact.y - 0.5, roll: 6, fov: 34, duration: 0.6, ease: 'power3.inOut' }, 1.15)
+  tl.to(rig, { yaw: 22, pitch: -6, dist: 5.8, tx: contact.x - 0.2, ty: contact.y - 0.5, roll: 6, fov: 34, duration: 0.6, ease: 'power3.inOut' }, 1.15)
 
   // ───── contato: quadro de impacto, bola amassa, câmera lenta ─────
   const hit = 1.75
   frame(hit - 0.08, 3)
-  tl.set(ball, { x: contact.x, y: contact.y + 0.55 * 0 }, hit - 0.001)
+  // a bola gruda no peito do pé do quadro de contato e só solta no chute
+  tl.set(stage.glue, { sprite: P, u: BIKE_CONTACT.u, v: BIKE_CONTACT.v }, 0)
+  tl.fromTo(stage.glue, { w: 0 }, { w: 1, duration: 0.1, ease: 'power2.in', immediateRender: false }, hit - 0.1)
+  tl.set(stage.glue, { w: 0 }, hit + 0.12)
   slowmo(hit - 0.05, 1.0, 0.12)
   tl.call(() => fx.flash(1), [], hit)
   tl.call(() => fx.pow('TUM!', contact.x, contact.y), [], hit)
@@ -99,12 +104,12 @@ export function buildBike(stage: ComicStage, a: BikeAssets, fx: ComicFx) {
   tl.fromTo(rig, { shake: 0.18 }, { shake: 0, duration: 0.5, ease: 'power3.out', immediateRender: false }, hit)
   tl.to(ball.spin, { x: -6, y: 18, z: 2, duration: 0.05 }, hit)
   // bullet time: a câmera dá a volta enquanto o tempo quase para
-  tl.to(rig, { yaw: -18, pitch: 8, roll: -4, dist: 4.1, duration: 0.5, ease: 'sine.inOut' }, hit + 0.02)
+  tl.to(rig, { yaw: -18, pitch: 8, roll: -4, dist: 5.2, duration: 0.5, ease: 'sine.inOut' }, hit + 0.02)
 
   // ───── a bola dispara para o gol, a câmera chicoteia atrás ─────
   const shot = hit + 0.12
   tl.to(ball, { x: -9, y: 2.6, z: -2, duration: 0.55, ease: 'power2.in' }, shot)
-  tl.to(rig, { tx: -3, ty: 2, yaw: 14, dist: 7, roll: 0, fov: 40, duration: 0.6, ease: 'power3.in' }, shot + 0.05)
+  tl.to(rig, { tx: -3, ty: 2, yaw: 14, dist: 8.5, roll: 0, fov: 40, duration: 0.6, ease: 'power3.in' }, shot + 0.05)
   frame(shot + 0.1, 4)
   tl.to(P.pos, { y: 0.1, rot: -6, duration: 0.35, ease: 'power2.in' }, shot + 0.1)
   frame(shot + 0.45, 5)
@@ -143,9 +148,9 @@ function courtFloor() {
   g.fillRect(0, 120, 512, 6)
   const tex = new CanvasTexture(c)
   tex.colorSpace = SRGBColorSpace
-  const floor = new Mesh(new PlaneGeometry(80, 22), new MeshBasicMaterial({ map: tex, depthWrite: false }))
+  const floor = new Mesh(new PlaneGeometry(140, 44), new MeshBasicMaterial({ map: tex, depthWrite: false }))
   floor.rotation.x = -Math.PI / 2
-  floor.position.set(0, 0, -14 + 11)
+  floor.position.set(0, 0, -14 + 22)
   floor.renderOrder = 0.5
   return floor
 }
