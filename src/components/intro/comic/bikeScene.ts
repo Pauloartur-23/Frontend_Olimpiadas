@@ -41,7 +41,7 @@ export function buildBike(stage: ComicStage, a: BikeAssets, fx: ComicFx) {
   const BG_W = 56
   const bgH = BG_W * (1024 / 1536)
   const bg = stage.addSprite([a.bg], { w: BG_W, x: 0, y: (0.82 - 0.5) * bgH, z: -14, renderOrder: 0 })
-  stage.scene.add(courtFloor())
+  stage.scene.add(courtFloor(a.bg))
   const splash = a.splash ? stage.addSprite([a.splash], { w: 4.2, x: 0.2, y: 1.9, z: -1.2, billboard: 0.8, opacity: 0, renderOrder: 1 }) : null
   const P: Sprite = stage.addSprite(a.poses, { w: ATHLETE_W, x: -3.5, y: 0, z: 0, billboard: 0.85, anchor: 'bottom', renderOrder: 5 })
   void bg
@@ -120,35 +120,23 @@ export function buildBike(stage: ComicStage, a: BikeAssets, fx: ComicFx) {
   return tl
 }
 
-/** Piso da quadra: azul envernizado com reflexos e a faixa laranja do fundo. */
-function courtFloor() {
+/**
+ * Piso da quadra: continua o chão pintado no fundo. Usa a faixa de baixo da própria
+ * imagem do ginásio, espelhada, para a emenda não aparecer.
+ */
+function courtFloor(bg: Texture) {
+  const img = bg.image as CanvasImageSource & { width: number; height: number }
   const c = document.createElement('canvas')
-  c.width = 512
-  c.height = 1024
+  c.width = 1024
+  c.height = 512
   const g = c.getContext('2d')!
-  const grd = g.createLinearGradient(0, 0, 0, 1024)
-  grd.addColorStop(0, '#1d3f86')
-  grd.addColorStop(1, '#122a5e')
-  g.fillStyle = grd
-  g.fillRect(0, 0, 512, 1024)
-  // reflexos dos refletores, em faixas verticais borradas
-  for (let i = 0; i < 14; i++) {
-    const x = (i * 97) % 512
-    const r = g.createLinearGradient(x - 14, 0, x + 14, 0)
-    r.addColorStop(0, 'rgba(160,200,255,0)')
-    r.addColorStop(0.5, 'rgba(160,200,255,0.22)')
-    r.addColorStop(1, 'rgba(160,200,255,0)')
-    g.fillStyle = r
-    g.fillRect(x - 14, 0, 28, 1024)
-  }
-  // faixa laranja e linha branca perto do fundo
-  g.fillStyle = '#f0642c'
-  g.fillRect(0, 0, 512, 22)
-  g.fillStyle = '#e9eef8'
-  g.fillRect(0, 120, 512, 6)
+  const sh = Math.round(img.height * 0.16)
+  g.translate(0, 512)
+  g.scale(1, -1)
+  g.drawImage(img, 0, img.height - sh, img.width, sh, 0, 0, 1024, 512)
   const tex = new CanvasTexture(c)
   tex.colorSpace = SRGBColorSpace
-  const floor = new Mesh(new PlaneGeometry(140, 44), new MeshBasicMaterial({ map: tex, depthWrite: false }))
+  const floor = new Mesh(new PlaneGeometry(56, 44), new MeshBasicMaterial({ map: tex, depthWrite: false }))
   floor.rotation.x = -Math.PI / 2
   floor.position.set(0, 0, -14 + 22)
   floor.renderOrder = 0.5
