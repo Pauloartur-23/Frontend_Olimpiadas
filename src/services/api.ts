@@ -1,121 +1,99 @@
-import axios from 'axios'
+/** Cliente da API: cookies HttpOnly (JWT) + CSRF, sem token no JavaScript.
+ *  Em dev e em produção a API fica no mesmo site (proxy do Vite / rewrite da hospedagem). */
 
-const baseURL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8001/api'
-
-export const api = axios.create({
-  baseURL,
-  timeout: 10000,
-})
+const BASE = (import.meta.env.VITE_API_URL as string | undefined) || '/api/v1'
+const UNSAFE = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
 export class ApiError extends Error {
-  status?: number
-  errors?: string[]
-  constructor(message: string, status?: number, errors?: string[]) {
+  status: number
+  fields: Record<string, string[]>
+  constructor(status: number, message: string, fields: Record<string, string[]> = {}) {
     super(message)
-    this.name = 'ApiError'
     this.status = status
-    this.errors = errors
+    this.fields = fields
   }
 }
 
-// ---------- Tokens (persistidos em localStorage) ----------
-// Mantidos fora do Pinia store para evitar dependência circular entre este
-// módulo (interceptors) e src/stores/auth.ts (que usa `api` para chamadas).
-const ACCESS_TOKEN_KEY = 'olimpiadas-access-token'
-const REFRESH_TOKEN_KEY = 'olimpiadas-refresh-token'
+function cookie(name: string): string {
+  const row = document.cookie.split('; ').find((c) => c.startsWith(`${name}=`))
+  return row ? decodeURIComponent(row.split('=')[1]) : ''
+}
 
-export function getAccessToken(): string | null {
-  return localStorage.getItem(ACCESS_TOKEN_KEY)
+let csrfReady: Promise<void> | null = null
+function ensureCsrf(): Promise<void> {
+  if (cookie('csrftoken')) return Promise.resolve()
+  csrfReady ??= fetch(`${BASE}/csrf/`, { credentials: 'include' }).then(() => undefined)
+  return csrfReady
 }
-export function getRefreshToken(): string | null {
-  return localStorage.getItem(REFRESH_TOKEN_KEY)
+
+let refreshing: Promise<boolean> | null = null
+function refreshSession(): Promise<boolean> {
+  refreshing ??= raw('POST', '/refresh/')
+    .then((r) => r.ok)
+    .catch(() => false)
+    .finally(() => {
+      refreshing = null
+    })
+  return refreshing
 }
-export function setTokens(access: string | null, refresh?: string | null) {
-  if (access) localStorage.setItem(ACCESS_TOKEN_KEY, access)
-  else localStorage.removeItem(ACCESS_TOKEN_KEY)
-  if (refresh !== undefined) {
-    if (refresh) localStorage.setItem(REFRESH_TOKEN_KEY, refresh)
-    else localStorage.removeItem(REFRESH_TOKEN_KEY)
+
+async function raw(method: string, path: string, body?: unknown): Promise<Response> {
+  if (UNSAFE.has(method)) await ensureCsrf()
+  const headers: Record<string, string> = { Accept: 'application/json' }
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  if (UNSAFE.has(method)) headers['X-CSRFToken'] = cookie('csrftoken')
+  return fetch(`${BASE}${path}`, {
+    method,
+    headers,
+    credentials: 'include',
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+}
+
+function messageFrom(data: unknown, status: number): { message: string; fields: Record<string, string[]> } {
+  const fallback = status >= 500 ? 'O servidor teve um problema. Tente de novo em instantes.' : 'Não deu certo. Confira e tente de novo.'
+  if (!data || typeof data !== 'object') return { message: fallback, fields: {} }
+  const obj = data as Record<string, unknown>
+  const fields: Record<string, string[]> = {}
+  for (const [key, value] of Object.entries(obj)) {
+    if (Array.isArray(value)) fields[key] = value.map(String)
+    else if (typeof value === 'string' && key !== 'detail') fields[key] = [value]
   }
-}
-export function clearTokens() {
-  localStorage.removeItem(ACCESS_TOKEN_KEY)
-  localStorage.removeItem(REFRESH_TOKEN_KEY)
-}
-
-/** Chamado pelo interceptor quando o refresh falha — o auth store se registra aqui para limpar seu estado e redirecionar. */
-let onAuthFailure: (() => void) | null = null
-export function registerAuthFailureHandler(handler: () => void) {
-  onAuthFailure = handler
+  const detail = typeof obj.detail === 'string' ? obj.detail : Array.isArray(obj.detail) ? String(obj.detail[0]) : ''
+  const first = Object.values(fields)[0]?.[0]
+  return { message: detail || first || fallback, fields }
 }
 
-api.interceptors.request.use((config) => {
-  const token = getAccessToken()
-  if (token) {
-    config.headers = config.headers || {}
-    config.headers.Authorization = `Bearer ${token}`
+export async function request<T>(method: string, path: string, body?: unknown, retry = true): Promise<T> {
+  let res: Response
+  try {
+    res = await raw(method, path, body)
+  } catch {
+    throw new ApiError(0, 'Sem conexão. Confira a internet e tente de novo.')
   }
-  return config
-})
-
-// Instância separada, sem interceptors, usada só para o refresh — evita
-// recursão infinita caso o próprio refresh devolva 401.
-const rawApi = axios.create({ baseURL, timeout: 10000 })
-
-let refreshPromise: Promise<string> | null = null
-
-async function refreshAccessToken(): Promise<string> {
-  const refresh = getRefreshToken()
-  if (!refresh) throw new Error('Sem refresh token')
-  if (!refreshPromise) {
-    refreshPromise = rawApi
-      .post<{ access: string }>('/token/refresh/', { refresh })
-      .then((res) => {
-        setTokens(res.data.access)
-        return res.data.access
-      })
-      .finally(() => {
-        refreshPromise = null
-      })
+  const isAuthPath = path.startsWith('/login') || path.startsWith('/refresh')
+  if (res.status === 401 && retry && !isAuthPath) {
+    if (await refreshSession()) return request<T>(method, path, body, false)
   }
-  return refreshPromise
+  if (res.status === 204) return undefined as T
+  const data = await res.json().catch(() => null)
+  if (!res.ok) {
+    const { message, fields } = messageFrom(data, res.status)
+    throw new ApiError(res.status, message, fields)
+  }
+  return data as T
 }
 
-api.interceptors.response.use(
-  (response) => response,
-  async (error) => {
-    const status = error?.response?.status
-    const originalRequest = error?.config
-    const isRefreshCall = originalRequest?.url?.includes('/token/refresh/')
+export const api = {
+  get: <T>(path: string) => request<T>('GET', path),
+  post: <T>(path: string, body?: unknown) => request<T>('POST', path, body ?? {}),
+  patch: <T>(path: string, body: unknown) => request<T>('PATCH', path, body),
+  del: <T>(path: string) => request<T>('DELETE', path),
+}
 
-    if (status === 401 && !isRefreshCall && !originalRequest?._retry && getRefreshToken()) {
-      originalRequest._retry = true
-      try {
-        const newAccess = await refreshAccessToken()
-        originalRequest.headers = originalRequest.headers || {}
-        originalRequest.headers.Authorization = `Bearer ${newAccess}`
-        return api(originalRequest)
-      } catch {
-        clearTokens()
-        onAuthFailure?.()
-      }
-    } else if (status === 401 && (isRefreshCall || !getRefreshToken())) {
-      clearTokens()
-      onAuthFailure?.()
-    }
-
-    const data = error?.response?.data
-    const fieldErrors: string[] | undefined = Array.isArray(data?.non_field_errors)
-      ? data.non_field_errors
-      : undefined
-    const message =
-      fieldErrors?.[0] ||
-      data?.detail ||
-      (typeof data === 'string' ? data : undefined) ||
-      error?.message ||
-      'Não foi possível conectar ao servidor. Tente novamente.'
-    return Promise.reject(new ApiError(message, status, fieldErrors))
-  },
-)
-
-export default api
+export function query(params: Record<string, string | undefined | null>): string {
+  const q = new URLSearchParams()
+  for (const [k, v] of Object.entries(params)) if (v) q.set(k, v)
+  const s = q.toString()
+  return s ? `?${s}` : ''
+}

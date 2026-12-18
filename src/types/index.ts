@@ -1,176 +1,146 @@
-// ---------- Paginação genérica ----------
-export interface PaginatedResponse<T> {
-  page: number
-  page_size: number
-  total_pages: number
-  results: T[]
+export interface User {
+  id: string
+  name: string
+  email: string
+  bio?: string
+  avatar_url?: string
+  created_at: string
 }
 
-// ---------- Equipe ----------
+export type Role = 'owner' | 'admin' | 'member'
+
+export interface Room {
+  id: string
+  name: string
+  description: string
+  code: string
+  rest_minutes: number
+  accent: string
+  owner_name: string
+  my_role: Role | null
+  member_count: number
+  team_count: number
+  match_count: number
+  live_count: number
+  created_at: string
+}
+
+export interface RoomPreview {
+  name: string
+  description: string
+  code: string
+  accent: string
+  owner_name: string
+  member_count: number
+  team_count: number
+  sports: string[]
+  is_member: boolean
+}
+
+export interface Venue { id: string; name: string }
+
 export interface Team {
-  id: number
-  slug: string
+  id: string
   name: string
-  primary_color: string
-  secondary_color: string
-  description: string | null
-  logo: string | null
-  games_played: number
-  wins: number
-  losses: number
-  draws: number
-  // Ausente quando o usuário não está autenticado (ver `TeamSerializer.to_representation`
-  // no backend) — a pontuação da equipe é restrita, igual à Classificação Geral.
-  points?: number
+  short_name: string
+  color: string
+  sport_ids: string[]
 }
 
-// Jogo "resumido" como devolvido dentro de /equipes/<slug>/ (upcoming_matches).
-// Formato bem mais enxuto que /jogos/: sport é uma string (não objeto) e não
-// há teams/location/scores — não é seguro reutilizar o tipo `Match` aqui.
-export interface TeamUpcomingMatch {
-  id: number
-  sport: string
-  // Alguns jogos (ex: Valorant, League of Legends) ainda não têm data/horário
-  // definido na fonte oficial — a API expõe `null` nesses casos.
-  date: string | null
-  time: string | null
-  phase: string
-  status: MatchStatus
-}
-
-// Uma colocação premiada (1º/2º/3º) da equipe em uma prova — só provas
-// com pódio decidido aparecem aqui (ver `TeamMedalSerializer` no backend).
-export interface TeamMedal {
-  position: 1 | 2 | 3
-  category: string
-  category_display: string
-  prova: string
-}
-
-export interface TeamDetail extends Team {
-  upcoming_matches: TeamUpcomingMatch[]
-  medals: TeamMedal[]
-}
-
-// Uma linha do pódio de uma prova sem confronto par-a-par (Laço, Uno,
-// Xadrez, Pife, Desfile de Abertura...) — GET /api/colocacoes/?label=.
-export interface EventPlacementEntry {
-  id: number
-  category: string
+export interface TimeWindow {
+  id: string
   label: string
-  team: MatchTeamSummary
-  // `null` = colocação informativa (ex.: semifinalista eliminada, sem
-  // disputa de 3º lugar) — não é pódio, só contexto.
-  position: 1 | 2 | 3 | null
-  notes: string
-  score: string | null
+  starts_at: string
+  ends_at: string
 }
 
-// ---------- Modalidade ----------
+export type SportFormat = 'round_robin' | 'knockout'
+
 export interface Sport {
-  id: number
-  slug: string
+  id: string
   name: string
-  category: string
-  icon: string | null
-  description: string | null
-  teams_count: number
+  preset: string
+  match_minutes: number
+  changeover_minutes: number
+  format: SportFormat
+  double_round: boolean
+  allows_draw: boolean
+  team_ids: string[]
+  venue_ids: string[]
+  match_count: number
 }
 
-// ---------- Jogo ----------
-export type MatchStatus = 'scheduled' | 'live' | 'finished'
-
-export interface MatchSportSummary {
-  id: number
+export interface Preset {
+  key: string
   name: string
-  slug: string
-  // A API não envia `icon` nos endpoints de jogos (/jogos/, /jogos/hoje/,
-  // /jogos/ao_vivo/, /jogos/<id>/) — só em /modalidades/. Ícone exibido na
-  // UI vem de utils/sportIcons.ts (mapeado pelo slug), nunca deste campo.
-  icon?: string | null
+  group: string
+  group_label: string
+  match_minutes: number
+  changeover_minutes: number
+  allows_draw: boolean
 }
 
-export interface MatchTeamSummary {
-  id: number
-  name: string
-  slug: string
-  primary_color: string
-}
+export type MatchStatus = 'scheduled' | 'live' | 'finished' | 'canceled'
 
-export interface MatchScore {
-  // A API (MatchScoreSerializer) sempre aninha o objeto completo da equipe
-  // aqui, nunca só o id — apesar do nome sugerir um id solto.
-  team: MatchTeamSummary
-  points: number
-  is_winner: boolean
-}
+export interface TeamBrief { id: string; name: string; short_name: string; color: string }
 
 export interface Match {
-  id: number
-  sport: MatchSportSummary
-  // Alguns jogos (ex: Valorant, League of Legends) ainda não têm data/horário
-  // definido na fonte oficial — nesses casos a API manda `null` nos dois.
-  date: string | null // YYYY-MM-DD | null
-  time: string | null // HH:mm[:ss] | null
-  // Só preenchido em jogos que ocupam um intervalo (ex.: Pique-Bandeira,
-  // Gincana — todas as equipes disputando ao mesmo tempo). `null` na
-  // maioria dos jogos (par-a-par, sem hora de término definida).
-  end_time: string | null
-  phase: string
-  teams: MatchTeamSummary[]
-  note: string | null
-  location: string | null
+  id: string
+  number: number
+  round: number
+  sport: { id: string; name: string; preset: string; format: SportFormat }
+  home: TeamBrief | null
+  away: TeamBrief | null
+  home_from: number | null
+  away_from: number | null
+  venue: Venue | null
+  starts_at: string | null
+  ends_at: string | null
   status: MatchStatus
-  scores: MatchScore[]
-  // Explica por que `teams` tem menos de 2 elementos (ex: "vencedor da
-  // partida 12"). Pode não estar presente dependendo do endpoint.
-  pending_note?: string | null
+  home_score: number | null
+  away_score: number | null
 }
 
-// ---------- Classificação ----------
-export interface StandingTeamSummary {
-  id: number
-  name: string
-  slug: string
-  primary_color: string
-  secondary_color?: string
-  // A API de /classificacao/ hoje não envia este campo (só /equipes/ envia).
-  // Mantido opcional: TeamBadge já cai no fallback de iniciais quando ausente.
-  logo?: string | null
-}
-
-export interface Standing {
+export interface StandingRow {
   position: number
-  team: StandingTeamSummary
-  points: number
-  games_played: number
-  wins: number
-  losses: number
-  draws: number
-  gold: number
-  silver: number
-  bronze: number
-}
-
-// ---------- Autenticação / usuário ----------
-export interface User {
-  id: number
-  email: string
+  team_id: string
   name: string
-  is_active: boolean
-  is_staff: boolean
-  is_superuser: boolean
-  last_login: string | null
-  groups: string[]
+  short_name: string
+  color: string
+  played: number
+  wins: number
+  draws: number
+  losses: number
+  scored: number
+  conceded: number
+  balance: number
+  points: number
 }
 
-// ---------- Filtros de busca de jogos ----------
-export interface MatchFilters {
-  date?: string
-  sport?: string
-  team?: string
-  phase?: string
-  status?: MatchStatus | ''
-  page?: number
-  page_size?: number
+export interface ScheduleSummary {
+  total: number
+  scheduled: number
+  unscheduled: string[]
+  first_start: string | null
+  last_end: string | null
 }
+
+export interface Member {
+  id: string
+  name: string
+  email: string
+  avatar_url: string
+  role: Role
+  created_at: string
+}
+
+export interface AppNotification {
+  id: string
+  title: string
+  message: string
+  data: Record<string, unknown>
+  is_read: boolean
+  created_at: string
+}
+
+export interface Page<T> { count: number; next: string | null; previous: string | null; results: T[] }

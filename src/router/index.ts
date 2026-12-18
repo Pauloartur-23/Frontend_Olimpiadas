@@ -1,58 +1,51 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import DefaultLayout from '@/layouts/DefaultLayout.vue'
+import AppShell from '@/components/layout/AppShell.vue'
 import { useAuthStore } from '@/stores/auth'
+
+declare module 'vue-router' {
+  interface RouteMeta {
+    guest?: boolean
+    tab?: 'rooms' | 'join' | 'notifications' | 'profile'
+    title?: string
+  }
+}
 
 const router = createRouter({
   history: createWebHistory(),
-  scrollBehavior(to, _from, savedPosition) {
-    if (savedPosition) return savedPosition
-    if (to.hash) return { el: to.hash, behavior: 'smooth' }
-    return { top: 0 }
-  },
+  scrollBehavior: (_to, _from, saved) => saved ?? { top: 0 },
   routes: [
+    { path: '/entrar', name: 'login', component: () => import('@/views/auth/LoginView.vue'), meta: { guest: true, title: 'Entrar' } },
+    { path: '/criar-conta', name: 'register', component: () => import('@/views/auth/RegisterView.vue'), meta: { guest: true, title: 'Criar conta' } },
+    { path: '/recuperar-senha', name: 'reset', component: () => import('@/views/auth/ResetView.vue'), meta: { guest: true, title: 'Recuperar senha' } },
+    { path: '/c/:code', redirect: (to) => ({ path: '/entrar-na-sala', query: { code: String(to.params.code) } }) },
     {
       path: '/',
-      component: DefaultLayout,
+      component: AppShell,
       children: [
-        { path: '', name: 'home', component: () => import('@/views/HomeView.vue') },
-        { path: 'jogos', name: 'matches', component: () => import('@/views/MatchesView.vue') },
-        { path: 'jogos/:id', name: 'match-detail', component: () => import('@/views/MatchDetailView.vue'), props: true },
-        { path: 'hoje', name: 'today', component: () => import('@/views/TodayView.vue') },
-        { path: 'equipes', name: 'teams', component: () => import('@/views/TeamsView.vue') },
-        { path: 'equipes/:slug', name: 'team-detail', component: () => import('@/views/TeamDetailView.vue'), props: true },
-        {
-          path: 'classificacao',
-          name: 'standings',
-          component: () => import('@/views/StandingsView.vue'),
-          meta: { requiresAuth: true },
-        },
-        { path: 'modalidades', name: 'sports', component: () => import('@/views/SportsView.vue') },
-        { path: 'modalidades/:slug', name: 'sport-detail', component: () => import('@/views/SportDetailView.vue'), props: true },
-        { path: 'login', name: 'login', component: () => import('@/views/LoginView.vue') },
-        {
-          path: 'admin/resultados',
-          name: 'admin-results',
-          component: () => import('@/views/admin/AdminResultsView.vue'),
-          meta: { requiresAuth: true, requiresStaff: true },
-        },
-        { path: ':pathMatch(.*)*', name: 'not-found', component: () => import('@/views/NotFoundView.vue') },
+        { path: '', name: 'rooms', component: () => import('@/views/rooms/RoomsView.vue'), meta: { tab: 'rooms', title: 'Salas' } },
+        { path: 'entrar-na-sala', name: 'join', component: () => import('@/views/rooms/JoinView.vue'), meta: { tab: 'join', title: 'Entrar numa sala' } },
+        { path: 'salas/nova', name: 'room-new', component: () => import('@/views/rooms/CreateRoomView.vue'), meta: { tab: 'rooms', title: 'Nova sala' } },
+        { path: 'salas/:id', name: 'room', component: () => import('@/views/rooms/RoomView.vue'), meta: { tab: 'rooms', title: 'Sala' } },
+        { path: 'salas/:id/montar', name: 'room-setup', component: () => import('@/views/rooms/SetupView.vue'), meta: { tab: 'rooms', title: 'Montar campeonato' } },
+        { path: 'salas/:id/jogos/:matchId', name: 'match', component: () => import('@/views/rooms/MatchView.vue'), meta: { tab: 'rooms', title: 'Jogo' } },
+        { path: 'avisos', name: 'notifications', component: () => import('@/views/NotificationsView.vue'), meta: { tab: 'notifications', title: 'Avisos' } },
+        { path: 'perfil', name: 'profile', component: () => import('@/views/ProfileView.vue'), meta: { tab: 'profile', title: 'Perfil' } },
       ],
     },
+    { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })
 
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
   const auth = useAuthStore()
-
-  if (to.meta.requiresAuth && !auth.isAuthenticated) {
-    return { name: 'login', query: { redirect: to.fullPath } }
-  }
-
-  if (to.meta.requiresStaff && !auth.isStaff) {
-    return auth.isAuthenticated ? { name: 'home', query: { aviso: 'acesso-restrito' } } : { name: 'login', query: { redirect: to.fullPath } }
-  }
-
+  const user = await auth.ensure()
+  if (to.meta.guest && user) return (to.query.next as string) || '/'
+  if (!to.meta.guest && !user) return { name: 'login', query: to.fullPath !== '/' ? { next: to.fullPath } : {} }
   return true
+})
+
+router.afterEach((to) => {
+  document.title = to.meta.title ? `${to.meta.title} · Jogos` : 'Jogos'
 })
 
 export default router

@@ -1,87 +1,48 @@
 import { defineStore } from 'pinia'
-import { authService } from '@/services/authService'
+import { computed, ref } from 'vue'
 import { ApiError } from '@/services/api'
-import { clearTokens, getAccessToken, getRefreshToken, registerAuthFailureHandler, setTokens } from '@/services/api'
+import { authApi } from '@/services/auth'
 import type { User } from '@/types'
-import router from '@/router'
 
-const USER_STORAGE_KEY = 'olimpiadas-user'
+export const useAuthStore = defineStore('auth', () => {
+  const user = ref<User | null>(null)
+  const checked = ref(false)
+  const isLogged = computed(() => user.value !== null)
+  const firstName = computed(() => user.value?.name.split(' ')[0] ?? '')
 
-function loadStoredUser(): User | null {
-  try {
-    const raw = localStorage.getItem(USER_STORAGE_KEY)
-    return raw ? (JSON.parse(raw) as User) : null
-  } catch {
-    return null
+  async function load(): Promise<User | null> {
+    try {
+      user.value = await authApi.me()
+    } catch (e) {
+      if (!(e instanceof ApiError) || e.status === 401 || e.status === 403) user.value = null
+    } finally {
+      checked.value = true
+    }
+    return user.value
   }
-}
 
-interface AuthState {
-  user: User | null
-  accessToken: string | null
-  refreshToken: string | null
-  loading: boolean
-  error: string | null
-}
-
-export const useAuthStore = defineStore('auth', {
-  state: (): AuthState => ({
-    user: loadStoredUser(),
-    accessToken: getAccessToken(),
-    refreshToken: getRefreshToken(),
-    loading: false,
-    error: null,
-  }),
-  getters: {
-    isAuthenticated: (state) => !!state.accessToken && !!state.user,
-    isStaff: (state) => !!state.user?.is_staff,
-  },
-  actions: {
-    persistUser(user: User | null) {
-      this.user = user
-      if (user) localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user))
-      else localStorage.removeItem(USER_STORAGE_KEY)
-    },
-
-    async login(email: string, password: string) {
-      this.loading = true
-      this.error = null
-      try {
-        const tokens = await authService.login(email, password)
-        this.accessToken = tokens.access
-        this.refreshToken = tokens.refresh
-        setTokens(tokens.access, tokens.refresh)
-        await this.fetchMe()
-      } catch (err) {
-        this.error = err instanceof ApiError ? err.message : 'Erro ao entrar na conta.'
-        throw err
-      } finally {
-        this.loading = false
-      }
-    },
-
-    async fetchMe() {
-      const me = await authService.me()
-      this.persistUser(me)
-      return me
-    },
-
-    logout() {
-      this.accessToken = null
-      this.refreshToken = null
-      this.persistUser(null)
-      clearTokens()
-    },
-  },
-})
-
-// Registrado uma única vez: quando o interceptor de resposta esgota as
-// tentativas de refresh, limpa o store e manda para /login.
-registerAuthFailureHandler(() => {
-  const store = useAuthStore()
-  store.logout()
-  const current = router.currentRoute.value
-  if (current.name !== 'login') {
-    router.push({ name: 'login', query: { redirect: current.fullPath } })
+  async function ensure(): Promise<User | null> {
+    if (!checked.value) await load()
+    return user.value
   }
+
+  async function login(email: string, password: string) {
+    await authApi.login(email.trim(), password)
+    await load()
+  }
+
+  async function loginWithGoogle(credential: string) {
+    await authApi.google(credential)
+    await load()
+  }
+
+  async function logout() {
+    try {
+      await authApi.logout()
+    } finally {
+      user.value = null
+    }
+  }
+
+  return { user, checked, isLogged, firstName, load, ensure, login, loginWithGoogle, logout }
 })

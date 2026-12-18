@@ -1,0 +1,117 @@
+@layer tokens {
+  :root {
+    /* primitivas: papel de súmula, tinta azul-noite e o laranja da quadra */
+    --paper-50: oklch(98.6% 0.006 85);
+    --paper-100: oklch(95.6% 0.014 85);
+    --paper-200: oklch(91.5% 0.018 85);
+    --paper-300: oklch(85.5% 0.02 85);
+    --ink-900: oklch(21% 0.025 262);
+    --ink-700: oklch(34% 0.03 262);
+    --ink-500: oklch(47% 0.025 262);
+    --court-500: oklch(66% 0.2 38);
+    --court-600: oklch(58% 0.2 36);
+    --court-100: oklch(93% 0.05 45);
+    --live-500: oklch(60% 0.22 25);
+    --win-500: oklch(56% 0.13 155);
+    --win-100: oklch(94% 0.05 155);
+
+    /* papéis */
+    --color-bg: var(--paper-100);
+    --color-surface: var(--paper-50);
+    --color-surface-2: var(--paper-200);
+    --color-text: var(--ink-900);
+    --color-text-muted: var(--ink-500);
+    --color-line: var(--paper-300);
+    --color-line-strong: var(--ink-900);
+    --color-accent: var(--court-500);
+    --color-accent-hover: var(--court-600);
+    --color-accent-soft: var(--court-100);
+    --color-accent-text: var(--court-600);
+    --color-on-accent: var(--ink-900);
+    --color-focus: var(--court-600);
+    --color-invert-bg: var(--ink-900);
+    --color-invert-text: var(--paper-50);
+    --color-live: var(--live-500);
+    --color-success: var(--win-500);
+    --color-success-soft: var(--win-100);
+    --color-danger: oklch(52% 0.2 27);
+    --color-scrim: oklch(21% 0.025 262 / 0.45);
+
+    /* tipografia */
+    --font-display: "Big Shoulders Display", "Arial Narrow", system-ui, sans-serif;
+    --font-text: "Hanken Grotesk Variable", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+    --text-xs: clamp(0.75rem, 0.73rem + 0.1vw, 0.8125rem);
+    --text-sm: clamp(0.875rem, 0.85rem + 0.12vw, 0.9375rem);
+    --text-md: clamp(1rem, 0.97rem + 0.15vw, 1.0625rem);
+    --text-lg: clamp(1.25rem, 1.18rem + 0.35vw, 1.5rem);
+    --text-xl: clamp(1.75rem, 1.55rem + 1vw, 2.5rem);
+    --text-2xl: clamp(2.5rem, 2rem + 2.5vw, 4rem);
+    --text-display: clamp(4.5rem, 3rem + 9vw, 9rem);
+    --leading-tight: 0.88;
+    --leading-snug: 1.2;
+    --leading-text: 1.5;
+    --tracking-label: 0.12em;
+    --tracking-display: 0.01em;
+
+    /* espaço (base 4px) */
+    --space-1: 0.25rem;
+    --space-2: 0.5rem;
+    --space-3: 0.75rem;
+    --space-4: 1rem;
+    --space-5: 1.25rem;
+    --space-6: 1.5rem;
+    --space-8: 2rem;
+    --space-12: 3rem;
+    --space-16: 4rem;
+    --gutter: clamp(1rem, 0.7rem + 1.5vw, 2rem);
+    --app-width: 36rem;
+    --measure: 60ch;
+    --tabbar-h: 4.25rem;
+    --topbar-h: 3.5rem;
+    --touch: 2.75rem;
+
+    /* forma */
+    --radius-sm: 0.375rem;
+    --radius-md: 0.75rem;
+    --radius-lg: 1.25rem;
+    --radius-full: 999px;
+    --line: 1px solid var(--color-line);
+    --line-strong: 1.5px solid var(--color-line-strong);
+    --shadow-pop: 0 1px 0 var(--color-line), 0 12px 32px -12px oklch(21% 0.025 262 / 0.28);
+    /* sombra "carimbada" das peças principais: sem desfoque, deslocada */
+    --shadow-stamp: 3px 3px 0 var(--color-line-strong);
+
+    /* camadas */
+    --z-header: 50;
+    --z-tabbar: 60;
+    --z-sheet: 80;
+    --z-toast: 100;
+
+    /* motion */
+    --ease-out: cubic-bezier(0.18, 1, 0.32, 1);
+    --ease-ui: cubic-bezier(0.4, 0, 0.2, 1);
+    --dur-fast: 180ms;
+    --dur-base: 360ms;
+    --dur-slow: 700ms;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --color-bg: oklch(18% 0.022 262);
+      --color-surface: oklch(22% 0.024 262);
+      --color-surface-2: oklch(27% 0.026 262);
+      --color-text: oklch(95% 0.012 85);
+      --color-text-muted: oklch(72% 0.018 262);
+      --color-line: oklch(33% 0.025 262);
+      --color-line-strong: oklch(92% 0.012 85);
+      --color-accent-soft: oklch(32% 0.07 40);
+      --color-accent-text: oklch(74% 0.17 42);
+      --color-focus: oklch(74% 0.17 42);
+      --color-invert-bg: oklch(95% 0.012 85);
+      --color-invert-text: oklch(18% 0.022 262);
+      --color-success-soft: oklch(30% 0.06 155);
+    }
+  }
+}

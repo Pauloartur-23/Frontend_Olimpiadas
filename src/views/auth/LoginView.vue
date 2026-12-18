@@ -1,0 +1,77 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+import AuthLayout from '@/components/auth/AuthLayout.vue'
+import GoogleButton from '@/components/auth/GoogleButton.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
+import TextField from '@/components/ui/TextField.vue'
+import { useToast } from '@/composables/useToast'
+import { ApiError } from '@/services/api'
+import { useAuthStore } from '@/stores/auth'
+
+const auth = useAuthStore()
+const router = useRouter()
+const route = useRoute()
+const toast = useToast()
+
+const email = ref((route.query.email as string) || '')
+const password = ref('')
+const error = ref('')
+const loading = ref(false)
+
+function goNext() {
+  router.replace((route.query.next as string) || '/')
+}
+
+async function submit() {
+  error.value = ''
+  loading.value = true
+  try {
+    await auth.login(email.value, password.value)
+    goNext()
+  } catch (e) {
+    error.value = e instanceof ApiError ? e.message : 'Não foi possível entrar agora.'
+  } finally {
+    loading.value = false
+  }
+}
+
+async function google(credential: string) {
+  try {
+    await auth.loginWithGoogle(credential)
+    goNext()
+  } catch (e) {
+    toast.error(e instanceof ApiError ? e.message : 'O Google não confirmou a entrada.')
+  }
+}
+</script>
+
+<template>
+  <AuthLayout eyebrow="Bem-vindo de volta" title="Bora pro jogo">
+    <form class="stack" novalidate @submit.prevent="submit">
+      <TextField v-model="email" label="E-mail" type="email" inputmode="email" autocomplete="email" required />
+      <TextField v-model="password" label="Senha" type="password" autocomplete="current-password" required />
+      <div class="row">
+        <RouterLink class="link" :to="{ name: 'reset', query: email ? { email } : {} }">Esqueci minha senha</RouterLink>
+      </div>
+      <p v-if="error" class="field-error" role="alert">{{ error }}</p>
+      <BaseButton type="submit" size="lg" block :loading="loading" icon-end="arrow-right">Entrar</BaseButton>
+    </form>
+    <div class="or" role="separator"><span class="label">ou</span></div>
+    <GoogleButton @credential="google" />
+    <template #foot>
+      Primeira vez aqui?
+      <RouterLink class="link strong" :to="{ name: 'register', query: route.query.next ? { next: route.query.next } : {} }">Criar conta</RouterLink>
+    </template>
+  </AuthLayout>
+</template>
+
+<style scoped>
+@layer components {
+  .row { display: flex; justify-content: flex-end; margin-block-start: calc(-1 * var(--space-2)); }
+  .link { font-size: var(--text-sm); font-weight: 600; color: var(--color-text-muted); }
+  .link.strong { color: var(--color-accent-text); font-weight: 800; }
+  .or { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--space-3); }
+  .or::before, .or::after { content: ""; border-block-start: var(--line); }
+}
+</style>
