@@ -176,6 +176,9 @@ export class ComicStage {
         uSqDir: { value: new Vector2(0, 1) },
         uRim: { value: new Color('#F0642C') },
       },
+      // transparente para ser ordenada por renderOrder junto com os sprites
+      transparent: true,
+      depthWrite: true,
     })
     this.ballMesh = new Mesh(new SphereGeometry(1, 64, 48), this.ballMat)
     this.ballMesh.renderOrder = 10
@@ -201,6 +204,11 @@ export class ComicStage {
     this.renderer.setSize(this.w, this.h, false)
     this.camera.aspect = this.w / this.h
     this.camera.updateProjectionMatrix()
+  }
+
+  /** Ordem de desenho da bola entre os sprites (padrão 10: na frente de tudo). */
+  set ballOrder(v: number) {
+    this.ballMesh.renderOrder = v
   }
 
   /** Um plano com imagem (fundo, atleta ou primeiro plano). */

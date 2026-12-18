@@ -276,7 +276,6 @@ function skip() {
   if (!playing.value) return
   loaderTl?.kill()
   filmOn.value = false
-  film.value?.skip()
   ball.visible = true
   exitFx.scale = 1
   heroMode.value = 'side'
@@ -287,6 +286,8 @@ function skip() {
   gsap.to(Object.values(figs), { opacity: 0, duration: 0.4 })
   gsap.to(ball, { lift: 1, squash: 0, duration: 0.5 })
   finishIntro()
+  // depois de encerrar: o fim do filme não pode puxar a bola de volta para o centro
+  film.value?.skip()
 }
 
 /** Depois do login: a bola sai da lateral, gira no centro como carregando e enche a tela. */

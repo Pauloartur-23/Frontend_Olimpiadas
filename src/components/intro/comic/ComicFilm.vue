@@ -9,7 +9,7 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { ComicStage, loadTexture, sliceSheet } from '@/components/intro/comic/ComicStage'
 import { buildBike } from '@/components/intro/comic/bikeScene'
 import type { ComicFx, SceneCtx, SportArt } from '@/components/intro/comic/kit'
-import { buildHandebol, buildTenis, buildVolei } from '@/components/intro/comic/sportsScenes'
+import { buildBasquete, buildHandebol, buildTenis, buildVolei, type BasketArt } from '@/components/intro/comic/sportsScenes'
 
 const root = ref<HTMLDivElement>()
 const canvas = ref<HTMLCanvasElement>()
@@ -25,7 +25,7 @@ let ro: ResizeObserver | null = null
 const speed = { a: 0 }
 let powId = 0
 
-type Sport = 'volei' | 'handebol' | 'tenis'
+type Sport = 'volei' | 'handebol' | 'tenis' | 'basquete'
 
 async function loadSport(name: Sport, splash?: Texture): Promise<SportArt> {
   const [sheet, hero, bg] = await Promise.all([
@@ -50,8 +50,18 @@ async function loadAssets() {
     const poses = sliceSheet(sheet, 3, 2, 6)
     poses[3] = chute
     const futsal: SportArt = { bg, poses, splash }
-    const [volei, handebol, tenis] = await Promise.all((['volei', 'handebol', 'tenis'] as const).map((n) => loadSport(n, splash)))
-    return { futsal, volei, handebol, tenis }
+    const [volei, handebol, tenis, basquete, hoop, hoopFront] = await Promise.all([
+      ...(['volei', 'handebol', 'tenis', 'basquete'] as const).map((n) => loadSport(n, splash)),
+      loadTexture('/intro/arte/basquete-cesta.webp'),
+      loadTexture('/intro/arte/basquete-aro-frente.webp'),
+    ])
+    return {
+      futsal,
+      volei: volei as SportArt,
+      handebol: handebol as SportArt,
+      tenis: tenis as SportArt,
+      basquete: { ...(basquete as SportArt), hoop: hoop as Texture, hoopFront: hoopFront as Texture } satisfies BasketArt,
+    }
   } catch {
     return null
   }
@@ -101,7 +111,11 @@ const fx: ComicFx = {
   },
   pow(text, x, y, z = 0.3) {
     if (!stage) return
-    const [sx, sy] = stage.project(x, y, z)
+    const [px, py] = stage.project(x, y, z)
+    // a palavra não pode sair da tela (no celular ela é larga para a largura)
+    const r = root.value!.getBoundingClientRect()
+    const sx = Math.min(Math.max(px, r.width * 0.06), r.width * 0.62)
+    const sy = Math.min(Math.max(py, r.height * 0.22), r.height * 0.85)
     const id = ++powId
     pows.value.push({ id, text, x: sx, y: sy })
     setTimeout(() => (pows.value = pows.value.filter((p) => p.id !== id)), 1400)
@@ -141,6 +155,7 @@ async function prepare() {
   add(buildVolei(ctx(200), art.volei))
   add(buildHandebol(ctx(400), art.handebol))
   add(buildTenis(ctx(600), art.tenis))
+  add(buildBasquete(ctx(800), art.basquete))
   root.call(finish, [], t)
   tl = root
   // primeiro quadro já desenhado, para não piscar na entrada

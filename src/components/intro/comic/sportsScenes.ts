@@ -1,4 +1,5 @@
 import { gsap } from 'gsap'
+import type { Texture } from 'three'
 import { skinIndex } from '../ballShader'
 import {
   arena,
@@ -105,13 +106,13 @@ export function buildHandebol(ctx: SceneCtx, a: SportArt) {
   const HAND_THROW = { u: 0.89, v: 0.78 }
   const { bgH } = arena(stage, a.bg, ox, FLOOR_V)
   const splash = splashSprite(stage, a.splash, ox + 0.4, 2.4)
-  const X0 = ox - 6
+  const X0 = ox - 4.6
   const X1 = ox - 1.2
   const LIFT = 1.0
   const P = athlete(stage, a.poses, X0)
   const goal = bgPoint(ox, bgH, FLOOR_V, 0.87, 0.47, 0.6)
 
-  whipIn(ctx, tl, 0, { tx: ox - 3, ty: 1.4, tz: 0, yaw: -22, pitch: 4, dist: 9.5, roll: 0, fov: 32 })
+  whipIn(ctx, tl, 0, { tx: ox - 3.2, ty: 1.4, tz: 0, yaw: -22, pitch: 4, dist: 9.5, roll: 0, fov: 32 })
   tl.set(P.pos, { x: 0, y: 0, rot: 0 }, 0)
   tl.set(ball, { x: X0, y: 1.6, z: 0.1, r: R, visible: true, skinA: skinIndex('handebol'), skinB: skinIndex('handebol'), mix: 0, squash: 0 }, 0)
   tl.set(ball.spin, { x: 0, y: 0, z: 0 }, 0)
@@ -204,6 +205,91 @@ export function buildTenis(ctx: SceneCtx, a: SportArt) {
   if (splash) tl.to(splash.pos, { opacity: 0, duration: 0.4 }, shot + 0.3)
   const end = shot + 1.0
   whipOut(ctx, tl, end - 0.22)
+  tl.addLabel('fim', end)
+  return tl
+}
+
+export interface BasketArt extends SportArt {
+  /** a cesta inteira (tabela, aro, rede e coluna) e só a frente do aro com a rede */
+  hoop: Texture
+  hoopFront: Texture
+}
+
+/**
+ * 05 · Basquete: drible, salto e enterrada. A cesta é um plano de verdade e a frente do aro
+ * fica numa camada à parte, na frente da bola: assim a bola passa por dentro do aro.
+ * Poses: pronto, corrida 1 e 2, impulso, enterrada, aterrissando.
+ */
+export function buildBasquete(ctx: SceneCtx, a: BasketArt) {
+  const { stage, ox } = ctx
+  const tl = gsap.timeline()
+  const rig = stage.rig
+  const ball = stage.ball
+  const R = 0.24
+  const MAO = { u: 0.36, v: 0.82 }
+  // cesta: imagem 1024x1536, aro com centro em u 0,173 e v 0,704 da imagem
+  const HOOP_W = 3.41
+  const hoopX = ox + 2.0
+  const rim = { x: hoopX + (0.173 - 0.5) * HOOP_W, y: 0.704 * HOOP_W * 1.5, z: 0.08 }
+  arena(stage, a.bg, ox, 0.58)
+  const back = stage.addSprite([a.hoop], { w: HOOP_W, x: hoopX, y: 0, z: -0.4, anchor: 'bottom', renderOrder: 3 })
+  const front = stage.addSprite([a.hoopFront], { w: HOOP_W, x: hoopX, y: 0, z: 0.35, anchor: 'bottom', renderOrder: 6 })
+  const splash = splashSprite(stage, a.splash, rim.x - 0.4, 3.2)
+  const LIFT = 1.65
+  // a mão da enterrada fica bem em cima do aro
+  const X1 = rim.x - (MAO.u - 0.5) * ATHLETE_W
+  const X0 = ox - 5.2
+  const XT = ox - 1.4
+  // o atleta fica entre a tabela e a bola; a frente do aro passa na frente dele e da bola
+  const P = athlete(stage, a.poses, X0, -0.15)
+
+  whipIn(ctx, tl, 0, { tx: ox - 2.6, ty: 1.8, tz: 0, yaw: -18, pitch: 0, dist: 10, roll: 0, fov: 32 })
+  tl.set(P.pos, { x: 0, y: 0, rot: 0 }, 0)
+  tl.set([back.pos, front.pos], { y: 0, rot: 0, scale: 1 }, 0)
+  tl.call(() => ctx.fx.caption({ n: '05', sport: 'Basquete', move: 'enterrada' }), [], 0.2)
+  tl.call(() => { stage.ballOrder = 5.5 }, [], 0)
+  tl.set(ball, { x: X0 + 0.75, y: 1.2, z: 0.3, r: R, visible: true, skinA: skinIndex('basquete'), skinB: skinIndex('basquete'), mix: 0, squash: 0 }, 0)
+  tl.set(ball.spin, { x: 4, y: 0, z: 0 }, 0)
+
+  // drible na corrida
+  const run = 1.2
+  frameAt(tl, stage, P, 0, 1)
+  runCycle(tl, stage, P, 0, run, 1, 2, 0.12)
+  tl.to(P.pos, { x: XT - X0, duration: run, ease: 'power1.in' }, 0)
+  tl.to(ball, { x: XT + 0.75, duration: run, ease: 'power1.in' }, 0)
+  tl.to(ball, { y: R, duration: 0.15, ease: 'power2.in', yoyo: true, repeat: 7 }, 0)
+  tl.to(rig, { tx: ox - 0.6, dist: 8.4, yaw: -8, duration: 1.3, ease: 'power2.inOut' }, 0.1)
+
+  // impulso: a bola sobe para a mão e ele voa até o aro
+  frameAt(tl, stage, P, run, 3)
+  tl.to(P.pos, { x: X1 - X0, y: LIFT, duration: 0.55, ease: 'power2.out' }, run)
+  frameAt(tl, stage, P, run + 0.15, 4)
+  glueBall(tl, stage, P, MAO.u, MAO.v, run + 0.27, 1.85, 0.12)
+  if (splash) tl.fromTo(splash.pos, { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.6, ease: 'back.out(2)', immediateRender: false }, run + 0.1)
+  tl.to(rig, { tx: rim.x + 0.2, ty: rim.y - 0.6, yaw: 18, pitch: -14, dist: 6.4, roll: 4, fov: 36, duration: 0.6, ease: 'power3.inOut' }, run)
+
+  // enterrada: a bola desce por dentro do aro, entre a parte de trás e a frente
+  const dunk = 1.85
+  slowmo(ctx, tl, dunk - 0.06, 0.9, 0.12)
+  tl.to(ball, { x: rim.x, z: rim.z, duration: 0.08, ease: 'power2.in' }, dunk)
+  tl.to(ball, { y: rim.y - 1.15, duration: 0.32, ease: 'power2.in' }, dunk)
+  impact(ctx, tl, dunk + 0.06, { x: rim.x, y: rim.y, text: 'BAM!', squashDeg: 270, squash: 0.35 })
+  tl.to(ball.spin, { x: -10, y: 0, z: 0, duration: 0.05 }, dunk)
+  // a rede estica e o aro balança
+  tl.to(front.pos, { scale: 1.02, y: -0.08, duration: 0.12, ease: 'power2.out', yoyo: true, repeat: 1 }, dunk + 0.12)
+  tl.fromTo([back.pos, front.pos], { rot: 0 }, { rot: 1.6, duration: 0.5, ease: 'elastic.out(1, 0.25)', immediateRender: false }, dunk + 0.06)
+  tl.to([back.pos, front.pos], { rot: 0, duration: 0.4 }, dunk + 0.6)
+  tl.to(rig, { yaw: -10, pitch: -6, roll: -3, dist: 5.8, duration: 0.6, ease: 'sine.inOut' }, dunk + 0.05)
+
+  // ele fica pendurado um instante e desce; a bola quica no chão
+  tl.to(ball, { y: R, duration: 0.35, ease: 'power2.in' }, dunk + 0.32)
+  tl.to(ball, { keyframes: [{ y: 1.4, duration: 0.3, ease: 'power2.out' }, { y: R, duration: 0.3, ease: 'power2.in' }, { y: 0.7, duration: 0.2, ease: 'power2.out' }, { y: R, duration: 0.2, ease: 'power2.in' }] }, dunk + 0.67)
+  tl.to(ball, { x: rim.x - 1.6, z: 1.5, duration: 1.0, ease: 'none' }, dunk + 0.67)
+  frameAt(tl, stage, P, dunk + 0.45, 5)
+  tl.to(P.pos, { y: 0, duration: 0.35, ease: 'power2.in' }, dunk + 0.45)
+  if (splash) tl.to(splash.pos, { opacity: 0, duration: 0.4 }, dunk + 0.4)
+  tl.to(rig, { tx: rim.x - 0.4, ty: 2.2, yaw: 0, pitch: 2, roll: 0, dist: 10, fov: 34, duration: 0.9, ease: 'power2.inOut' }, dunk + 0.5)
+  const end = dunk + 1.7
   tl.addLabel('fim', end)
   return tl
 }
