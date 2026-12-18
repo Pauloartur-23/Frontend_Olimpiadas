@@ -5,6 +5,8 @@ import { useAuthStore } from '@/stores/auth'
 declare module 'vue-router' {
   interface RouteMeta {
     guest?: boolean
+    /** Abre com ou sem login (páginas de teste). */
+    public?: boolean
     tab?: 'rooms' | 'join' | 'notifications' | 'profile'
     title?: string
   }
@@ -14,6 +16,7 @@ const router = createRouter({
   history: createWebHistory(),
   scrollBehavior: (_to, _from, saved) => saved ?? { top: 0 },
   routes: [
+    { path: '/abertura-teste', name: 'intro-test', component: () => import('@/views/IntroTesteView.vue'), meta: { public: true, title: 'Teste da abertura' } },
     { path: '/entrar', name: 'login', component: () => import('@/views/auth/LoginView.vue'), meta: { guest: true, title: 'Entrar' } },
     { path: '/criar-conta', name: 'register', component: () => import('@/views/auth/RegisterView.vue'), meta: { guest: true, title: 'Criar conta' } },
     { path: '/recuperar-senha', name: 'reset', component: () => import('@/views/auth/ResetView.vue'), meta: { guest: true, title: 'Recuperar senha' } },
@@ -37,6 +40,7 @@ const router = createRouter({
 })
 
 router.beforeEach(async (to) => {
+  if (to.meta.public) return true
   const auth = useAuthStore()
   const user = await auth.ensure()
   if (to.meta.guest && user) return (to.query.next as string) || '/'
