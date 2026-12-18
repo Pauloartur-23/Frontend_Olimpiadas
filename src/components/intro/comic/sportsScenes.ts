@@ -238,7 +238,7 @@ export function buildBasquete(ctx: SceneCtx, a: BasketArt) {
   const LIFT = 1.65
   // a mão da enterrada fica bem em cima do aro
   const X1 = rim.x - (MAO.u - 0.5) * ATHLETE_W
-  const X0 = ox - 5.2
+  const X0 = ox - 4.7
   const XT = ox - 1.4
   // o atleta fica entre a tabela e a bola; a frente do aro passa na frente dele e da bola
   const P = athlete(stage, a.poses, X0, -0.15)
