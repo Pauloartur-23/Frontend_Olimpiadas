@@ -565,7 +565,7 @@ const words = [
     position: absolute;
     inset: 0;
     overflow: hidden;
-    color: var(--color-invert-text);
+    color: var(--paper-50);
   }
   .world, .ball-canvas { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; }
   .ball-canvas { pointer-events: none; }
@@ -594,7 +594,7 @@ const words = [
   .ball-shadow { fill: oklch(10% 0.02 262); }
   .figures :deep(.fig-shadow) { fill: oklch(10% 0.02 262); }
   .knight path { fill: var(--paper-50); }
-  .knight-eye { fill: var(--color-invert-bg); }
+  .knight-eye { fill: var(--ink-900); }
   .fx :deep(.fx-ring) { fill: none; stroke: var(--court-500); stroke-width: 4; }
   .fx :deep(.fx-ray) { stroke: var(--paper-50); stroke-width: 5; stroke-linecap: round; }
   .ring { pointer-events: none; }
@@ -609,7 +609,7 @@ const words = [
     animation: ring-spin 40s linear infinite;
   }
   @keyframes ring-spin { to { rotate: 360deg; } }
-  .fallback-ball { stroke: var(--color-invert-bg); stroke-width: 2; }
+  .fallback-ball { stroke: var(--ink-900); stroke-width: 2; }
 
   .hud { position: absolute; inset: 0; pointer-events: none; }
   .clock {

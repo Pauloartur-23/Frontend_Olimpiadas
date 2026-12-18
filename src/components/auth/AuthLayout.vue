@@ -78,8 +78,8 @@ defineExpose({ leave })
     overflow: hidden;
     background:
       radial-gradient(120% 80% at 50% 40%, oklch(27% 0.035 262) 0%, transparent 70%),
-      var(--color-invert-bg);
-    color: var(--color-invert-text);
+      var(--ink-900);
+    color: var(--paper-50);
   }
   .auth[data-phase="intro"] .hero { position: fixed; inset: 0; z-index: 30; }
   .auth[data-phase="intro"] .sheet { visibility: hidden; }
@@ -95,7 +95,7 @@ defineExpose({ leave })
   .wordmark {
     font: 900 clamp(3.5rem, 2.4rem + 6vw, 9rem) / 0.78 var(--font-display);
     letter-spacing: -0.01em;
-    color: var(--color-invert-text);
+    color: var(--paper-50);
   }
   .tag { color: var(--color-accent); }
   .sheet {
