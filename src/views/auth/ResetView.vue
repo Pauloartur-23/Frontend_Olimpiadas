@@ -15,7 +15,7 @@ const router = useRouter()
 const toast = useToast()
 
 const step = ref(1)
-const email = ref((route.query.email as string) || '')
+const email = ref((history.state?.email as string) || '')
 const code = ref('')
 const password = ref('')
 const errors = ref<Record<string, string>>({})
@@ -58,7 +58,7 @@ const save = () =>
   run(async () => {
     await authApi.resetConfirm(email.value.trim(), code.value, password.value)
     toast.success('Senha trocada. Entre com a senha nova.')
-    router.replace({ name: 'login', query: { email: email.value.trim(), ...(route.query.next ? { next: route.query.next as string } : {}) } })
+    router.replace({ name: 'login', query: route.query.next ? { next: route.query.next as string } : {}, state: { email: email.value.trim() } })
   })
 </script>
 
