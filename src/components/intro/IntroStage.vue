@@ -738,7 +738,7 @@ const netMesh = (() => {
     position: absolute;
     inset: 0;
     overflow: hidden;
-    color: var(--paper-50);
+    color: var(--chalk-50);
   }
   .world, .ball-canvas { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; }
   .ball-canvas { pointer-events: none; }
@@ -748,22 +748,22 @@ const netMesh = (() => {
   .rail { stroke: #fff; stroke-opacity: 0.14; stroke-width: 3; }
   .board-text { font: 900 34px/1 var(--font-display); letter-spacing: 0.06em; fill: oklch(15% 0.02 262); fill-opacity: 0.55; text-anchor: middle; }
   .court-line { fill: none; stroke: #fff; stroke-opacity: 0.8; stroke-width: 4; stroke-linejoin: round; }
-  .seam-line { stroke: var(--court-500); stroke-opacity: 0.5; stroke-width: 3; }
+  .seam-line { stroke: var(--field-500); stroke-opacity: 0.5; stroke-width: 3; }
   .post, .pole { fill: none; stroke: oklch(97% 0.008 85); stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
   .post.thin { stroke-width: 5; stroke-opacity: 0.6; }
   .post.striped { stroke: oklch(60% 0.2 28); stroke-dasharray: 24 24; }
   .net { fill: none; stroke: #fff; stroke-opacity: 0.3; stroke-width: 2; }
   .tape { stroke: oklch(97% 0.008 85); stroke-width: 7; stroke-linecap: round; }
   .backboard { fill: oklch(98% 0.006 85 / 0.92); }
-  .backboard-box { fill: none; stroke: var(--court-500); stroke-width: 3; }
-  .rim { stroke: var(--court-500); stroke-width: 7; stroke-linecap: round; }
+  .backboard-box { fill: none; stroke: var(--field-500); stroke-width: 3; }
+  .rim { stroke: var(--field-500); stroke-width: 7; stroke-linecap: round; }
   .hoop-net { fill: none; stroke: oklch(98% 0.006 85 / 0.75); stroke-width: 2.5; stroke-linecap: round; }
 
-  .trail { fill: none; stroke: var(--paper-50); stroke-linecap: round; stroke-linejoin: round; transition: opacity 0.15s; }
+  .trail { fill: none; stroke: var(--chalk-50); stroke-linecap: round; stroke-linejoin: round; transition: opacity 0.15s; }
   .ball-shadow { fill: oklch(8% 0.02 262); }
   .figures :deep(.fig-shadow) { fill: oklch(8% 0.02 262); }
   .fx :deep(.fx-ring) { fill: none; stroke: #fff; stroke-opacity: 0.9; stroke-width: 3; }
-  .fx :deep(.fx-ray) { stroke: var(--court-500); stroke-width: 4; stroke-linecap: round; }
+  .fx :deep(.fx-ray) { stroke: var(--field-500); stroke-width: 4; stroke-linecap: round; }
   .ring { pointer-events: none; }
   .ring.loading .ring-a, .ring.loading .ring-b { opacity: 0; transition: opacity 0.25s ease; }
   .ring.loading .loader-arc { stroke-width: 6; }
@@ -775,7 +775,7 @@ const netMesh = (() => {
     text-anchor: middle;
     fill: oklch(98% 0.006 85 / 0.85);
   }
-  .ring-a { fill: none; stroke: var(--court-500); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+  .ring-a { fill: none; stroke: var(--field-500); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
   .ring-b {
     fill: none;
     stroke: oklch(98% 0.006 85 / 0.3);
@@ -787,8 +787,8 @@ const netMesh = (() => {
   }
   @keyframes ring-spin { to { rotate: 360deg; } }
   .loader-track { fill: none; stroke: oklch(98% 0.006 85 / 0.12); stroke-width: 3; vector-effect: non-scaling-stroke; }
-  .loader-arc { fill: none; stroke: var(--court-500); stroke-width: 3.5; stroke-linecap: round; stroke-dasharray: 22 78; vector-effect: non-scaling-stroke; }
-  .fallback-ball { stroke: var(--ink-900); stroke-width: 2; }
+  .loader-arc { fill: none; stroke: var(--field-500); stroke-width: 3.5; stroke-linecap: round; stroke-dasharray: 22 78; vector-effect: non-scaling-stroke; }
+  .fallback-ball { stroke: var(--pine-900); stroke-width: 2; }
 
   .hud { position: absolute; inset: 0; pointer-events: none; }
   .skip {
@@ -802,7 +802,7 @@ const netMesh = (() => {
     min-block-size: var(--touch);
     padding-inline: var(--space-4);
     font: 700 var(--text-sm) / 1 var(--font-text);
-    color: var(--paper-50);
+    color: var(--chalk-50);
     background: oklch(98% 0.006 85 / 0.1);
     border: 1px solid oklch(98% 0.006 85 / 0.3);
     border-radius: var(--radius-full);
@@ -822,11 +822,11 @@ const netMesh = (() => {
     column-gap: var(--space-3);
     align-items: end;
   }
-  .cap-n { grid-row: span 2; font: 900 clamp(2.2rem, 1.6rem + 2.4vw, 3.8rem) / 0.8 var(--font-display); color: var(--court-500); }
+  .cap-n { grid-row: span 2; font: 900 clamp(2.2rem, 1.6rem + 2.4vw, 3.8rem) / 0.8 var(--font-display); color: var(--field-500); }
   .cap-sport { font: 900 clamp(1.5rem, 1.1rem + 1.8vw, 2.6rem) / 0.85 var(--font-display); text-transform: uppercase; }
   .cap-move { font: 700 clamp(0.75rem, 0.7rem + 0.3vw, 0.95rem) / 1.2 var(--font-mono); text-transform: uppercase; letter-spacing: 0.14em; color: oklch(98% 0.006 85 / 0.7); }
   .bar { position: absolute; inset-inline: 0; inset-block-end: 0; block-size: 3px; background: oklch(98% 0.006 85 / 0.08); }
-  .bar span { display: block; block-size: 100%; background: var(--court-500); transform-origin: left; }
+  .bar span { display: block; block-size: 100%; background: var(--field-500); transform-origin: left; }
 
   .cap-enter-active { transition: opacity 0.35s var(--ease-out), translate 0.5s var(--ease-out), clip-path 0.5s var(--ease-out); }
   .cap-leave-active { transition: opacity 0.2s ease, translate 0.25s ease; }

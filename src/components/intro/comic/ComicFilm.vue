@@ -185,7 +185,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 @layer components {
-  .film { position: absolute; inset: 0; overflow: hidden; background: oklch(18% 0.03 262); color: var(--paper-50); }
+  .film { position: absolute; inset: 0; overflow: hidden; background: oklch(17% 0.025 165); color: var(--chalk-50); }
   .gl { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; }
   .pow {
     position: absolute;
@@ -207,19 +207,19 @@ onBeforeUnmount(() => {
     100% { opacity: 0; scale: 1.05; }
   }
   /* contorno escuro: a legenda precisa ser lida em cima do piso laranja */
-  .caption { -webkit-text-stroke: 5px oklch(18% 0.03 262); paint-order: stroke fill; text-shadow: 0 3px 0 oklch(18% 0.03 262); }
-  .cap-move { -webkit-text-stroke: 3px oklch(18% 0.03 262); }
+  .caption { -webkit-text-stroke: 5px oklch(17% 0.025 165); paint-order: stroke fill; text-shadow: 0 3px 0 oklch(17% 0.025 165); }
+  .cap-move { -webkit-text-stroke: 3px oklch(17% 0.025 165); }
   /* sombra escura atrás da legenda: legível sobre linhas brancas e piso claro */
   .caption::before {
     content: '';
     position: absolute;
     inset: -3rem -7rem -2.5rem calc(-1 * var(--gutter) - 1rem);
     z-index: -1;
-    background: radial-gradient(110% 100% at 0% 100%, oklch(12% 0.03 262 / 0.85), transparent 75%);
+    background: radial-gradient(110% 100% at 0% 100%, oklch(11% 0.025 165 / 0.85), transparent 75%);
   }
   .caption { isolation: isolate; }
   .caption { position: absolute; inset-inline-start: var(--gutter); inset-block-end: var(--space-8); display: grid; grid-template-columns: auto 1fr; column-gap: var(--space-3); align-items: end; }
-  .cap-n { grid-row: span 2; font: 900 clamp(2.2rem, 1.6rem + 2.4vw, 3.8rem) / 0.8 var(--font-display); color: var(--court-500); }
+  .cap-n { grid-row: span 2; font: 900 clamp(2.2rem, 1.6rem + 2.4vw, 3.8rem) / 0.8 var(--font-display); color: var(--field-500); }
   .cap-sport { font: 900 clamp(1.5rem, 1.1rem + 1.8vw, 2.6rem) / 0.85 var(--font-display); text-transform: uppercase; }
   .cap-move { font: 700 0.9rem / 1.2 var(--font-mono); text-transform: uppercase; letter-spacing: 0.14em; opacity: 0.95; }
   .cap-enter-active { transition: opacity 0.35s, translate 0.5s var(--ease-out); }

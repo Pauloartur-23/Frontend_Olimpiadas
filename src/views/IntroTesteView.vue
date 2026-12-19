@@ -16,7 +16,7 @@ const run = ref(0)
 
 <style scoped>
 @layer components {
-  .teste { position: fixed; inset: 0; overflow: hidden; color: var(--paper-50); }
+  .teste { position: fixed; inset: 0; overflow: hidden; color: var(--chalk-50); }
   .again { position: absolute; inset-block-start: var(--space-5); inset-inline-end: var(--gutter); padding: 0.6rem 1rem; border-radius: 999px; background: oklch(98% 0.006 85 / 0.12); border: 1px solid oklch(98% 0.006 85 / 0.3); color: inherit; font-weight: 700; cursor: pointer; }
 }
 </style>

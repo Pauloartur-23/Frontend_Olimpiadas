@@ -55,7 +55,7 @@ async function google(credential: string) {
 </script>
 
 <template>
-  <AuthLayout ref="layout" eyebrow="Bem-vindo de volta" title="Bora pro jogo">
+  <AuthLayout ref="layout" eyebrow="Bem-vindo de volta" title="Bora pro jogo" lead="Entre para ver suas salas, a tabela e os placares.">
     <form class="stack" novalidate @submit.prevent="submit">
       <TextField v-model="email" label="E-mail" type="email" inputmode="email" autocomplete="email" required />
       <TextField v-model="password" label="Senha" type="password" autocomplete="current-password" required />

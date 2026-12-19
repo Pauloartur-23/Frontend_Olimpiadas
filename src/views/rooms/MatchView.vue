@@ -304,9 +304,9 @@ onUnmounted(() => window.clearInterval(timer))
     border: 1px solid currentColor;
     border-radius: var(--radius-full);
   }
-  .board[data-status="live"] .pill { color: var(--paper-50); background: var(--color-live); border-color: var(--color-live); }
+  .board[data-status="live"] .pill { color: var(--chalk-50); background: var(--color-live); border-color: var(--color-live); }
   .board[data-status="live"] .pill::before { content: "● "; animation: blink 1.4s infinite; }
-  .board[data-status="finished"] .pill { color: var(--ink-900); background: var(--color-accent); border-color: var(--color-accent); }
+  .board[data-status="finished"] .pill { color: var(--color-on-accent); background: var(--color-accent); border-color: var(--color-accent); }
   .when { font: 700 var(--text-lg) / 1 var(--font-display); }
 
   .sides { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
@@ -333,11 +333,11 @@ onUnmounted(() => window.clearInterval(timer))
     border-radius: 50%;
     transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-ui);
   }
-  .step.add { color: var(--ink-900); background: var(--color-accent); border-color: var(--color-accent); }
+  .step.add { color: var(--color-on-accent); background: var(--color-accent); border-color: var(--color-accent); }
   .step:active { transform: scale(0.92); }
   .stepper .score { font-size: clamp(3rem, 2.3rem + 4vw, 4.5rem); }
   .score-save { padding-block-start: var(--space-2); }
-  .score-save :deep(.btn) { background: var(--paper-50); color: var(--ink-900); }
+  .score-save :deep(.btn) { background: var(--chalk-50); color: var(--pine-900); }
 
   .facts {
     display: grid;

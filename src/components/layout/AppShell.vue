@@ -109,7 +109,7 @@ onMounted(async () => {
     padding-inline: 0.25rem;
     font: 700 0.65rem / 1.1rem var(--font-mono);
     text-align: center;
-    color: var(--paper-50);
+    color: var(--chalk-50);
     background: var(--color-live);
     border-radius: var(--radius-full);
   }

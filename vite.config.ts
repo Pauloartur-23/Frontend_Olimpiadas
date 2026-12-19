@@ -20,8 +20,8 @@ export default defineConfig(({ mode }) => {
           scope: '/',
           display: 'standalone',
           orientation: 'portrait',
-          theme_color: '#F4EFE6',
-          background_color: '#F4EFE6',
+          theme_color: '#F2F8F3',
+          background_color: '#F2F8F3',
           categories: ['sports', 'productivity'],
           icons: [
             { src: '/pwa-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },

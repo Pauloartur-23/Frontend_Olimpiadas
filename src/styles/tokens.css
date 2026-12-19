@@ -1,41 +1,43 @@
 @layer tokens {
   :root {
-    /* primitivas: papel de súmula, tinta azul-noite e o laranja da quadra */
-    --paper-50: oklch(98.6% 0.006 85);
-    --paper-100: oklch(95.6% 0.014 85);
-    --paper-200: oklch(91.5% 0.018 85);
-    --paper-300: oklch(85.5% 0.02 85);
-    --ink-900: oklch(21% 0.025 262);
-    --ink-700: oklch(34% 0.03 262);
-    --ink-500: oklch(47% 0.025 262);
-    --court-500: oklch(66% 0.2 38);
-    --court-600: oklch(58% 0.2 36);
-    --court-100: oklch(93% 0.05 45);
-    --live-500: oklch(60% 0.22 25);
-    --win-500: oklch(56% 0.13 155);
-    --win-100: oklch(94% 0.05 155);
+    /* primitivas: quadra clara — branco esverdeado, tinta verde-escura e o verde da quadra */
+    --chalk-50: oklch(99.2% 0.004 150);
+    --chalk-100: oklch(97.4% 0.008 150);
+    --chalk-200: oklch(94% 0.013 150);
+    --chalk-300: oklch(89% 0.016 150);
+    --pine-900: oklch(22% 0.035 160);
+    --pine-700: oklch(34% 0.04 160);
+    --pine-500: oklch(48% 0.03 160);
+    --field-500: oklch(52% 0.15 150);
+    --field-600: oklch(45% 0.14 152);
+    --field-100: oklch(94% 0.05 150);
+    --live-500: oklch(58% 0.21 27);
+    --win-500: oklch(52% 0.14 150);
+    --win-100: oklch(94% 0.05 150);
 
     /* papéis */
-    --color-bg: var(--paper-100);
-    --color-surface: var(--paper-50);
-    --color-surface-2: var(--paper-200);
-    --color-text: var(--ink-900);
-    --color-text-muted: var(--ink-500);
-    --color-line: var(--paper-300);
-    --color-line-strong: var(--ink-900);
-    --color-accent: var(--court-500);
-    --color-accent-hover: var(--court-600);
-    --color-accent-soft: var(--court-100);
-    --color-accent-text: var(--court-600);
-    --color-on-accent: var(--ink-900);
-    --color-focus: var(--court-600);
-    --color-invert-bg: var(--ink-900);
-    --color-invert-text: var(--paper-50);
+    --color-bg: var(--chalk-100);
+    --color-surface: var(--chalk-50);
+    --color-surface-2: var(--chalk-200);
+    --color-text: var(--pine-900);
+    --color-text-muted: var(--pine-500);
+    --color-line: var(--chalk-300);
+    --color-line-strong: var(--pine-900);
+    --color-accent: var(--field-500);
+    --color-accent-hover: var(--field-600);
+    --color-accent-soft: var(--field-100);
+    --color-accent-text: var(--field-600);
+    --color-on-accent: var(--chalk-50);
+    --color-focus: var(--field-600);
+    --color-invert-bg: var(--pine-900);
+    --color-invert-text: var(--chalk-50);
     --color-live: var(--live-500);
     --color-success: var(--win-500);
     --color-success-soft: var(--win-100);
     --color-danger: oklch(52% 0.2 27);
-    --color-scrim: oklch(21% 0.025 262 / 0.45);
+    --color-scrim: oklch(22% 0.035 160 / 0.45);
+    /* fundo das telas de entrada: um brilho verde suave */
+    --auth-glow: oklch(90% 0.07 150 / 0.7);
 
     /* tipografia */
     --font-display: "Big Shoulders Display", "Arial Narrow", system-ui, sans-serif;
@@ -79,7 +81,7 @@
     --radius-full: 999px;
     --line: 1px solid var(--color-line);
     --line-strong: 1.5px solid var(--color-line-strong);
-    --shadow-pop: 0 1px 0 var(--color-line), 0 12px 32px -12px oklch(21% 0.025 262 / 0.28);
+    --shadow-pop: 0 1px 0 var(--color-line), 0 12px 32px -12px oklch(22% 0.035 160 / 0.22);
     /* sombra "carimbada" das peças principais: sem desfoque, deslocada */
     --shadow-stamp: 3px 3px 0 var(--color-line-strong);
 
@@ -97,41 +99,28 @@
     --dur-slow: 700ms;
   }
 
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      --color-bg: oklch(18% 0.022 262);
-      --color-surface: oklch(22% 0.024 262);
-      --color-surface-2: oklch(27% 0.026 262);
-      --color-text: oklch(95% 0.012 85);
-      --color-text-muted: oklch(72% 0.018 262);
-      --color-line: oklch(33% 0.025 262);
-      --color-line-strong: oklch(92% 0.012 85);
-      --color-accent-soft: oklch(32% 0.07 40);
-      --color-accent-text: oklch(74% 0.17 42);
-      --color-focus: oklch(74% 0.17 42);
-      --color-invert-bg: oklch(95% 0.012 85);
-      --color-invert-text: oklch(18% 0.022 262);
-      --color-success-soft: oklch(30% 0.06 155);
-    }
-  }
-
-  /* telas sempre noturnas (entrada/cadastro), qualquer que seja o tema do aparelho */
-  .theme-night {
+  /* tema escuro: o html recebe data-theme antes da primeira pintura (index.html) */
+  [data-theme="dark"] {
     color-scheme: dark;
-    --color-bg: oklch(18% 0.022 262);
-    --color-surface: oklch(22% 0.024 262);
-    --color-surface-2: oklch(27% 0.026 262);
-    --color-text: oklch(95% 0.012 85);
-    --color-text-muted: oklch(72% 0.018 262);
-    --color-line: oklch(33% 0.025 262);
-    --color-line-strong: oklch(92% 0.012 85);
-    --color-accent-soft: oklch(32% 0.07 40);
-    --color-accent-text: oklch(74% 0.17 42);
-    --color-focus: oklch(74% 0.17 42);
-    --color-invert-bg: oklch(95% 0.012 85);
-    --color-invert-text: oklch(18% 0.022 262);
+    --color-bg: oklch(17% 0.02 165);
+    --color-surface: oklch(21% 0.022 165);
+    --color-surface-2: oklch(26% 0.024 165);
+    --color-text: oklch(95% 0.01 150);
+    --color-text-muted: oklch(72% 0.02 160);
+    --color-line: oklch(31% 0.022 165);
+    --color-line-strong: oklch(92% 0.01 150);
+    --color-accent: oklch(74% 0.16 150);
+    --color-accent-hover: oklch(80% 0.15 150);
+    --color-accent-soft: oklch(30% 0.06 155);
+    --color-accent-text: oklch(78% 0.15 150);
+    --color-on-accent: oklch(18% 0.03 160);
+    --color-focus: oklch(78% 0.15 150);
+    --color-invert-bg: oklch(95% 0.01 150);
+    --color-invert-text: oklch(17% 0.02 165);
     --color-success-soft: oklch(30% 0.06 155);
     /* vermelho mais claro: legível sobre o fundo escuro */
     --color-danger: oklch(72% 0.16 25);
+    --color-scrim: oklch(8% 0.02 165 / 0.6);
+    --auth-glow: oklch(32% 0.07 155 / 0.6);
   }
 }
