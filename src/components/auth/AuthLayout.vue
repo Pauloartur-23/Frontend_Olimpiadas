@@ -21,7 +21,7 @@ defineExpose({ leave })
 <template>
   <div class="panel">
     <p class="eyebrow">{{ eyebrow }}</p>
-    <h1 class="title">{{ title }}</h1>
+    <h1 class="title" tabindex="-1">{{ title }}</h1>
     <p v-if="lead" class="lead">{{ lead }}</p>
     <slot />
     <footer class="foot"><slot name="foot" /></footer>

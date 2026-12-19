@@ -56,6 +56,11 @@ async function leave(to = '/') {
 }
 
 provide(AUTH_SHELL, { leave })
+
+/** Depois de trocar de tela, o foco vai para o título novo (teclado e leitor de tela não se perdem). */
+function focusTitle() {
+  sheet.value?.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true })
+}
 </script>
 
 <template>
@@ -69,7 +74,7 @@ provide(AUTH_SHELL, { leave })
         <ThemeToggle />
       </header>
       <RouterView v-slot="{ Component }">
-        <Transition name="swap" mode="out-in">
+        <Transition name="swap" mode="out-in" @after-enter="focusTitle">
           <component :is="Component" />
         </Transition>
       </RouterView>

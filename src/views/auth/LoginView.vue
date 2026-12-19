@@ -14,6 +14,8 @@ const layout = ref<InstanceType<typeof AuthLayout>>()
 const router = useRouter()
 const route = useRoute()
 const toast = useToast()
+// o destino (ex.: convite de sala) acompanha a troca entre as telas de conta
+const nextQ = route.query.next ? { next: route.query.next as string } : {}
 
 const email = ref((route.query.email as string) || '')
 const password = ref('')
@@ -60,7 +62,7 @@ async function google(credential: string) {
       <TextField v-model="email" label="E-mail" type="email" inputmode="email" autocomplete="email" required />
       <TextField v-model="password" label="Senha" type="password" autocomplete="current-password" required />
       <div class="row">
-        <RouterLink class="link" :to="{ name: 'reset', query: email ? { email } : {} }">Esqueci minha senha</RouterLink>
+        <RouterLink class="link" :to="{ name: 'reset', query: { ...nextQ, ...(email ? { email } : {}) } }">Esqueci minha senha</RouterLink>
       </div>
       <p v-if="error" class="field-error" role="alert">{{ error }}</p>
       <BaseButton type="submit" size="lg" block :loading="loading" icon-end="arrow-right">Entrar</BaseButton>
@@ -69,7 +71,7 @@ async function google(credential: string) {
     <GoogleButton @credential="google" />
     <template #foot>
       Primeira vez aqui?
-      <RouterLink class="link strong" :to="{ name: 'register', query: route.query.next ? { next: route.query.next } : {} }">Criar conta</RouterLink>
+      <RouterLink class="link strong" :to="{ name: 'register', query: nextQ }">Criar conta</RouterLink>
     </template>
   </AuthLayout>
 </template>

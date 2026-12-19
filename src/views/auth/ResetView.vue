@@ -58,7 +58,7 @@ const save = () =>
   run(async () => {
     await authApi.resetConfirm(email.value.trim(), code.value, password.value)
     toast.success('Senha trocada. Entre com a senha nova.')
-    router.replace({ name: 'login', query: { email: email.value.trim() } })
+    router.replace({ name: 'login', query: { email: email.value.trim(), ...(route.query.next ? { next: route.query.next as string } : {}) } })
   })
 </script>
 
@@ -89,7 +89,7 @@ const save = () =>
       <BaseButton type="submit" size="lg" block :loading="loading" icon-end="check">Salvar senha</BaseButton>
     </form>
     <template #foot>
-      Lembrou? <RouterLink class="link" :to="{ name: 'login' }">Voltar para entrar</RouterLink>
+      Lembrou? <RouterLink class="link" :to="{ name: 'login', query: route.query.next ? { next: route.query.next } : {} }">Voltar para entrar</RouterLink>
     </template>
   </AuthLayout>
 </template>

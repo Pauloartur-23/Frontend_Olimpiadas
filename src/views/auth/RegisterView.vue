@@ -129,7 +129,7 @@ async function google(credential: string) {
     </form>
 
     <template #foot>
-      Já tem conta? <RouterLink class="link" :to="{ name: 'login' }">Entrar</RouterLink>
+      Já tem conta? <RouterLink class="link" :to="{ name: 'login', query: route.query.next ? { next: route.query.next } : {} }">Entrar</RouterLink>
     </template>
   </AuthLayout>
 </template>
