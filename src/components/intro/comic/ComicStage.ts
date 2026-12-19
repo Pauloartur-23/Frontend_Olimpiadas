@@ -179,6 +179,7 @@ export class ComicStage {
         uSquash: { value: 0 },
         uSqDir: { value: new Vector2(0, 1) },
         uRim: { value: new Color('#F0642C') },
+        uToon: { value: 1 },
       },
       // transparente para ser ordenada por renderOrder junto com os sprites
       transparent: true,

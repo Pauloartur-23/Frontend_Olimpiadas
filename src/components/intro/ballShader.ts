@@ -54,6 +54,8 @@ uniform float uSkinB;
 uniform float uMix;
 uniform float uFlash;
 uniform vec3 uRim;
+// 1 = bola desenhada (cores chapadas, contorno de tinta), 0 = bola realista
+uniform float uToon;
 
 const float PHI = 1.61803398875;
 const float IPHI = 0.61803398875;
@@ -116,7 +118,11 @@ vec2 soccer(vec3 p) {
   return vec2(kind, best - second);
 }
 
-float seamLine(float d, float w) { return 1.0 - smoothstep(w * 0.45, w, d); }
+float seamLine(float d, float w) {
+  // no desenho a costura é um traço de tinta mais grosso e de borda firme
+  float ww = w * (1.0 + 0.6 * uToon);
+  return 1.0 - smoothstep(ww * mix(0.45, 0.8, uToon), ww, d);
+}
 
 vec3 skinColor(float s, vec3 p) {
   vec3 ink = hex(27.0, 33.0, 48.0);
@@ -164,7 +170,7 @@ vec3 skinColor(float s, vec3 p) {
   }
   if (s < 3.5) {
     // tênis: feltro amarelo-limão com a costura branca em sela
-    float fuzz = noise(p * 90.0) * 0.12 + noise(p * 23.0) * 0.08;
+    float fuzz = (noise(p * 90.0) * 0.12 + noise(p * 23.0) * 0.08) * (1.0 - uToon);
     vec3 col = hex(214.0, 232.0, 58.0) * (0.92 + fuzz);
     float g = p.z - 0.85 * (p.x * p.x - p.y * p.y);
     col = mix(col, paper, seamLine(abs(g), 0.07));
@@ -172,7 +178,7 @@ vec3 skinColor(float s, vec3 p) {
   }
   // basquete: laranja granulado com as oito divisões em preto
   float grain = noise(p * 120.0);
-  vec3 col = hex(226.0, 110.0, 40.0) * (0.9 + grain * 0.16);
+  vec3 col = hex(226.0, 110.0, 40.0) * mix(0.9 + grain * 0.16, 1.0, uToon);
   float l1 = abs(p.y);
   float l2 = abs(p.x);
   float l3 = abs(abs(p.z) - 0.72);
@@ -194,6 +200,16 @@ void main() {
   vec3 lit = col * (0.34 + 0.78 * diff);
   lit += spec * 0.32;
   lit += uRim * rim * 0.55;
+  // desenho: três tons chapados (sombra, meio, luz), um brilho branco recortado
+  // e o contorno de tinta na borda, como nos atletas
+  float band = diff > 0.62 ? 1.08 : (diff > 0.2 ? 0.86 : 0.6);
+  vec3 toon = col * band;
+  toon = mix(toon, vec3(1.0), smoothstep(0.62, 0.68, spec) * 0.85);
+  float ink = smoothstep(0.30, 0.24, n.z);
+  toon = mix(toon, hex(20.0, 18.0, 28.0), ink);
+  // borda branca fina por fora do traço, como o recorte dos atletas
+  toon = mix(toon, vec3(0.97), smoothstep(0.1, 0.06, n.z));
+  lit = mix(lit, toon, uToon);
   lit = mix(lit, vec3(1.0), uFlash);
   gl_FragColor = vec4(lit, 1.0);
 }

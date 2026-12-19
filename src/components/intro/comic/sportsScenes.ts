@@ -85,7 +85,7 @@ export function buildHandebol(ctx: SceneCtx, a: SportArt) {
   const h = framePoint(XA, LIFT, SOLTA.u, SOLTA.v, PW, PH, YAW)
   tl.set(ball, { x: h.x + R, y: h.y, z: h.z, visible: true }, REL)
   tl.set(ball.spin, { x: 0, y: 4, z: -16 }, REL)
-  impact(ctx, tl, REL + 0.02, { x: h.x, y: h.y, text: 'ZUM!', squashDeg: 0, squash: 0.3, strength: 0.7 })
+  impact(ctx, tl, REL + 0.02, { x: h.x, y: h.y, text: 'ZUM!', squashDeg: 0, squash: 0.3, strength: 0.7, quiet: true })
 
   const fly = 0.55
   tl.to(ball, { x: goal.x, y: goal.y, z: goal.z, duration: fly, ease: 'power1.in' }, REL + 0.04)
@@ -108,7 +108,7 @@ export function buildHandebol(ctx: SceneCtx, a: SportArt) {
     },
   }, REL + 0.04)
   tl.to(rig, { yaw: 18, pitch: 0, roll: 0, dist: 6, fov: 40, duration: fly, ease: 'power1.in' }, REL + 0.04)
-  impact(ctx, tl, REL + 0.04 + fly, { x: goal.x, y: goal.y, z: goal.z, text: 'GOL!', squashDeg: 0, squash: 0.4, strength: 0.6, shake: 0.2 })
+  impact(ctx, tl, REL + 0.04 + fly, { x: goal.x, y: goal.y, z: goal.z, text: 'GOL!', squashDeg: 0, squash: 0.4, strength: 0.7, shake: 0.2 })
   // a bola fica na rede e escorrega um pouco; a câmera desce junto para ela não sair da tela
   tl.to(ball, { y: goal.y - 0.9, duration: 0.35, ease: 'power2.in' }, REL + 0.08 + fly)
   // termina antes do corte: depois disso a câmera já é da cena do tênis
@@ -180,6 +180,8 @@ export function buildBasquete(ctx: SceneCtx, a: BasketArt) {
   tl.set(ball.spin, { x: 0, y: 0, z: -9 }, 0)
   const p1 = { x: X0 + (BOLA[0].u - 0.5) * PW, y: BOLA[0].v * PH }
   tl.to(ball, { x: p1.x, z: 0.02, duration: CATCH, ease: 'none' }, 0)
+  // chega do tamanho da bola desenhada no quadro, para a troca não pular
+  tl.to(ball, { r: 0.22, duration: CATCH, ease: 'none' }, 0)
   tl.to(ball, { keyframes: [{ y: 2.9, duration: CATCH * 0.45, ease: 'power1.out' }, { y: p1.y, duration: CATCH * 0.55, ease: 'power1.in' }] }, 0)
   // pegou: no mesmo instante some a bola 3D e entra o quadro com a bola desenhada
   frameAt(tl, stage, P, CATCH, 0)
@@ -208,7 +210,8 @@ export function buildBasquete(ctx: SceneCtx, a: BasketArt) {
   // solta: a bola 3D toma o lugar da desenhada e voa em arco até o aro
   const OUT = REL + 0.12
   const rel = { x: XS + (BOLA[5].u - 0.5) * PW, y: LIFT + BOLA[5].v * PH, z: 0.02 }
-  tl.set(ball, { ...rel, visible: true }, OUT - 0.001)
+  tl.set(ball, { ...rel, r: 0.18, visible: true }, OUT - 0.001)
+  tl.to(ball, { r: R, duration: 0.4, ease: 'none' }, OUT)
   tl.set(ball.spin, { x: 0, y: 0, z: 7 }, OUT)
   frameAt(tl, stage, P, OUT, 6)
   const FLY = 1.05
@@ -235,18 +238,20 @@ export function buildBasquete(ctx: SceneCtx, a: BasketArt) {
 
   // chuá: passa por dentro do aro e estica a rede
   const IN = OUT + 0.02 + FLY
-  tl.to(ball, { y: rim.y - 1.05, duration: 0.36, ease: 'power1.in' }, IN)
+  // sem parar no aro: desce pela rede quase na mesma velocidade com que chegou
+  const NET = 0.26
+  tl.to(ball, { x: rim.x + 0.04, y: rim.y - 1.05, duration: NET, ease: 'none' }, IN)
   tl.to(ball.spin, { x: -6, y: 0, z: 3, duration: 0.1 }, IN)
   tl.call(() => ctx.fx.pow('CHUÁ!', rim.x, rim.y + 0.3, rim.z), [], IN + 0.12)
   tl.call(() => ctx.fx.speed(0.6, 0.8), [], IN + 0.12)
-  tl.to(front.pos, { scale: 1.025, y: -0.1, duration: 0.14, ease: 'power2.out', yoyo: true, repeat: 1 }, IN + 0.1)
+  tl.to(front.pos, { scale: 1.025, y: -0.1, duration: 0.12, ease: 'power2.out', yoyo: true, repeat: 1 }, IN + 0.06)
 
   // a bola sai da rede girando e cai bem no meio da tela, crescendo para a câmera;
   // o login pega a bola dali e leva para o lado
-  const DROP = IN + 0.36
+  const DROP = IN + NET
   const DUR = 1.0
   const fall = { t: 0 }
-  const f0 = { x: rim.x, y: rim.y - 1.05, z: rim.z }
+  const f0 = { x: rim.x + 0.04, y: rim.y - 1.05, z: rim.z }
   const f1 = { x: rim.x - 0.3, y: 1.4, z: 1.2 }
   const c0 = { x: rim.x - 0.1, y: rim.y - 0.2, z: 0 }
   const endR = 0.6
@@ -254,7 +259,8 @@ export function buildBasquete(ctx: SceneCtx, a: BasketArt) {
   tl.fromTo(fall, { t: 0 }, {
     t: 1,
     duration: DUR,
-    ease: 'power2.inOut',
+    // sai da rede já em movimento e vai freando até parar no centro
+    ease: 'power2.out',
     immediateRender: false,
     onUpdate: () => {
       const t = fall.t

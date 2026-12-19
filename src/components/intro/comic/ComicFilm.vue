@@ -98,14 +98,11 @@ function drawLines(time: number) {
 const fx: ComicFx = {
   flash(s) {
     const el = flashEl.value
-    const cv = canvas.value
-    if (!el || !cv) return
-    // quadro de impacto: dois quadros invertidos e um clarão branco
+    if (!el) return
+    // clarão leve, sem inverter a imagem (mais limpo e mais confortável para a vista)
     gsap.timeline()
-      .set(cv, { filter: 'invert(1) contrast(1.6) saturate(0)' })
-      .set(el, { opacity: 0.85 * s })
-      .set(cv, { filter: 'none' }, 0.07)
-      .to(el, { opacity: 0, duration: 0.35, ease: 'power2.out' }, 0.07)
+      .to(el, { opacity: 0.32 * s, duration: 0.05 })
+      .to(el, { opacity: 0, duration: 0.4, ease: 'power2.out' })
   },
   speed(a, dur = 0.8) {
     gsap.fromTo(speed, { a }, { a: 0, duration: dur, ease: 'power2.in' })
@@ -126,7 +123,7 @@ const fx: ComicFx = {
     const id = ++powId
     // uma palavra por vez: a nova tira a anterior
     pows.value = [{ id, text, x: sx, y: sy }]
-    setTimeout(() => (pows.value = pows.value.filter((p) => p.id !== id)), 1400)
+    setTimeout(() => (pows.value = pows.value.filter((p) => p.id !== id)), 1000)
   },
 }
 
@@ -239,7 +236,7 @@ onBeforeUnmount(() => {
     paint-order: stroke;
     text-shadow: 6px 6px 0 #111;
     pointer-events: none;
-    animation: pow 1.3s cubic-bezier(0.18, 1, 0.32, 1) both;
+    animation: pow 0.95s cubic-bezier(0.18, 1, 0.32, 1) both;
   }
   @keyframes pow {
     0% { scale: 0.2; opacity: 0; }

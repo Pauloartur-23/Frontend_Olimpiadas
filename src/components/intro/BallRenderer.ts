@@ -42,6 +42,8 @@ export class BallRenderer {
         uSquash: { value: 0 },
         uSqDir: { value: new Vector2(0, 1) },
         uRim: { value: new Color('#F0642C') },
+        // mesmo traço de desenho da bola do filme
+        uToon: { value: 1 },
       },
     })
     this.mesh = new Mesh(new SphereGeometry(1, 72, 54), this.material)

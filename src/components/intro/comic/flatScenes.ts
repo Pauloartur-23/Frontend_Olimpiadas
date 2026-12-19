@@ -213,7 +213,7 @@ export function buildVolei(ctx: SceneCtx, a: VoleiArt) {
   const LAND = OVER + 0.16
   tl.to(fb.p, { u: 0.49, f: 0.52, h: 0, duration: LAND - OVER, ease: 'power1.in', onUpdate: fb.sync }, OVER)
   tl.to(rig, { tx: b.x(0.5), ty: b.y(0.56) + 0.6, dist: narrow ? 10 : 8, yaw: 0, roll: 0, duration: 0.45, ease: 'power2.inOut' }, HIT + 0.06)
-  impact(ctx, tl, LAND, { x: b.x(0.49), y: b.y(0.52), z: 0.3, text: 'TUM!', squashDeg: 90, squash: 0.45, strength: 0.6, shake: 0.12 })
+  impact(ctx, tl, LAND, { x: b.x(0.49), y: b.y(0.52), z: 0.3, text: 'TUM!', squashDeg: 90, squash: 0.45, strength: 0.6, shake: 0.12, quiet: true })
   fb.fly(tl, LAND + 0.02, 0.55, 0.5, 0.45, 0.3, 1.1, 'none')
   tl.set(ball, { visible: false }, LAND + 0.6)
 
@@ -320,13 +320,13 @@ export function buildTenis(ctx: SceneCtx, a: TenisArt) {
   const BOUNCE = OVER + 0.13
   tl.to(fb.p, { u: 0.44, f: 0.475, h: 0, duration: BOUNCE - OVER, ease: 'power1.in', onUpdate: fb.sync }, OVER)
   tl.to(rig, { tx: b.x(0.5), ty: b.y(0.64) + 0.4, dist: 10.5, yaw: 0, roll: 0, duration: 0.45, ease: 'power2.inOut' }, HIT + 0.05)
-  impact(ctx, tl, BOUNCE, { x: b.x(0.44), y: b.y(0.475), z: 0.3, text: 'TOC!', squashDeg: 90, squash: 0.5, strength: 0.4, shake: 0.1 })
+  impact(ctx, tl, BOUNCE, { x: b.x(0.44), y: b.y(0.475), z: 0.3, text: 'TOC!', squashDeg: 90, squash: 0.5, strength: 0.4, shake: 0.1, quiet: true })
   fb.fly(tl, BOUNCE + 0.01, 0.45, 0.41, 0.39, 0.6, 0.5)
   tl.set(ball, { visible: false }, BOUNCE + 0.5)
 
   const end = BOUNCE + 0.55
   // gira para o lado de dentro do fundo
-  whipOut(ctx, tl, end - 0.22, -1)
+  whipOut(ctx, tl, end - 0.22, -1, 12)
   tl.call(() => {
     stage.shadowOn = true
     stage.widen = 0.7

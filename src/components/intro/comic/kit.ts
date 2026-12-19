@@ -104,20 +104,25 @@ export interface ImpactOpts {
   squash?: number
   strength?: number
   shake?: number
+  /** só a bola amassa e o anel: sem clarão, sem linhas e sem palavra (lances secundários) */
+  quiet?: boolean
 }
 
 /** Quadro de impacto: clarão invertido, onomatopeia, linhas, anel, tremida e bola amassando. */
 export function impact(ctx: SceneCtx, tl: gsap.core.Timeline, at: number, o: ImpactOpts) {
   const { stage, fx } = ctx
   const ball = stage.ball
-  tl.call(() => fx.flash(o.strength ?? 1), [], at)
-  tl.call(() => fx.pow(o.text, o.x, o.y, o.z ?? 0.3), [], at)
-  tl.call(() => fx.speed(o.strength ?? 1, 1.1), [], at)
+  // um clarão leve e uma palavra por esporte; os lances secundários ficam quietos
+  if (!o.quiet) {
+    tl.call(() => fx.flash(o.strength ?? 1), [], at)
+    tl.call(() => fx.pow(o.text, o.x, o.y, o.z ?? 0.3), [], at)
+    tl.call(() => fx.speed((o.strength ?? 1) * 0.6, 0.9), [], at)
+  }
   tl.set(ball, { squashDeg: o.squashDeg ?? 90 }, at)
   tl.to(ball, { squash: o.squash ?? 0.45, duration: 0.03 }, at)
   tl.to(ball, { squash: 0, duration: 0.55, ease: 'elastic.out(1, 0.3)' }, at + 0.04)
   tl.fromTo(stage.ring, { s: 0.15, o: 0.9 }, { s: 1.4, o: 0, duration: 0.45, ease: 'power2.out', immediateRender: false }, at)
-  tl.fromTo(stage.rig, { shake: o.shake ?? 0.18 }, { shake: 0, duration: 0.5, ease: 'power3.out', immediateRender: false }, at)
+  tl.fromTo(stage.rig, { shake: (o.shake ?? 0.18) / 3 }, { shake: 0, duration: 0.4, ease: 'power3.out', immediateRender: false }, at)
 }
 
 /** Bola presa a um ponto do quadro do atleta, de `from` até `to`. */
@@ -134,11 +139,9 @@ export function moveGlue(tl: gsap.core.Timeline, stage: ComicStage, u: number, v
 }
 
 /** Saída de cena: a câmera chicoteia para o lado com linhas de velocidade e um clarão. */
-export function whipOut(ctx: SceneCtx, tl: gsap.core.Timeline, at: number, dir: 1 | -1 = 1) {
+export function whipOut(ctx: SceneCtx, tl: gsap.core.Timeline, at: number, dir: 1 | -1 = 1, amp = 16) {
   const r = ctx.stage.rig
-  tl.call(() => ctx.fx.speed(1, 0.5), [], at)
-  tl.to(r, { yaw: `+=${38 * dir}`, roll: `+=${8 * dir}`, duration: 0.22, ease: 'power3.in' }, at)
-  tl.call(() => ctx.fx.flash(0.5), [], at + 0.2)
+  tl.to(r, { yaw: `+=${amp * dir}`, roll: `+=${3 * dir}`, duration: 0.22, ease: 'power2.in' }, at)
 }
 
 /** Entrada de cena: começa girada e assenta no enquadramento. */
@@ -147,8 +150,8 @@ export function whipIn(ctx: SceneCtx, tl: gsap.core.Timeline, at: number, to: Pa
   tl.call(() => ctx.fx.clear(), [], at)
   // gira a partir do lado de dentro do ginásio (do lado de fora aparece a borda do fundo)
   const d = (to.yaw ?? 0) < -5 ? 1 : -1
-  tl.set(r, { ...to, yaw: (to.yaw ?? 0) + 40 * d, roll: (to.roll ?? 0) + 8 * d, shake: 0 }, at)
-  tl.to(r, { yaw: to.yaw ?? 0, roll: to.roll ?? 0, duration: 0.45, ease: 'power3.out' }, at)
+  tl.set(r, { ...to, yaw: (to.yaw ?? 0) + 16 * d, roll: (to.roll ?? 0) + 3 * d, shake: 0 }, at)
+  tl.to(r, { yaw: to.yaw ?? 0, roll: to.roll ?? 0, duration: 0.5, ease: 'power2.out' }, at)
 }
 
 /**
