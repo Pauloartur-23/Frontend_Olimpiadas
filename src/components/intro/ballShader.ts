@@ -29,6 +29,7 @@ export const SKIN_TINT: Record<Skin, string> = {
 export const vertexShader = /* glsl */ `
 varying vec3 vObjN;
 varying vec3 vViewN;
+varying vec3 vViewPos;
 uniform float uSquash;
 uniform vec2 uSqDir;
 void main() {
@@ -36,6 +37,7 @@ void main() {
   vViewN = normalize(normalMatrix * normal);
   // amassado: achata ao longo de uSqDir (na tela) e alarga na perpendicular
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vViewPos = mv.xyz;
   vec4 c = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
   vec2 d = mv.xy - c.xy;
   float along = dot(d, uSqDir);
@@ -49,6 +51,7 @@ export const fragmentShader = /* glsl */ `
 precision highp float;
 varying vec3 vObjN;
 varying vec3 vViewN;
+varying vec3 vViewPos;
 uniform float uSkinA;
 uniform float uSkinB;
 uniform float uMix;
@@ -178,11 +181,12 @@ vec3 skinColor(float s, vec3 p) {
   }
   // basquete: laranja granulado com as oito divisões em preto
   float grain = noise(p * 120.0);
-  vec3 col = hex(226.0, 110.0, 40.0) * mix(0.9 + grain * 0.16, 1.0, uToon);
+  vec3 col = mix(hex(226.0, 110.0, 40.0) * (0.9 + grain * 0.16), hex(242.0, 104.0, 22.0), uToon);
   float l1 = abs(p.y);
   float l2 = abs(p.x);
   float l3 = abs(abs(p.z) - 0.72);
-  float line = max(max(seamLine(l1, 0.035), seamLine(l2, 0.035)), seamLine(l3, 0.035));
+  float lw = mix(0.035, 0.022, uToon);
+  float line = max(max(seamLine(l1, lw), seamLine(l2, lw)), seamLine(l3, lw));
   return mix(col, hex(24.0, 18.0, 16.0), line);
 }
 
@@ -202,13 +206,16 @@ void main() {
   lit += uRim * rim * 0.55;
   // desenho: três tons chapados (sombra, meio, luz), um brilho branco recortado
   // e o contorno de tinta na borda, como nos atletas
-  float band = diff > 0.62 ? 1.08 : (diff > 0.2 ? 0.86 : 0.6);
+  // dois tons, como a pintura dos atletas
+  float band = diff > 0.3 ? 1.04 : 0.78;
   vec3 toon = col * band;
   toon = mix(toon, vec3(1.0), smoothstep(0.62, 0.68, spec) * 0.85);
-  float ink = smoothstep(0.30, 0.24, n.z);
+  // borda medida contra a direção da câmera (com perspectiva, n.z não chega a 0 na borda)
+  float facing = max(dot(n, normalize(-vViewPos)), 0.0);
+  float ink = smoothstep(0.30, 0.24, facing);
   toon = mix(toon, hex(20.0, 18.0, 28.0), ink);
   // borda branca fina por fora do traço, como o recorte dos atletas
-  toon = mix(toon, vec3(0.97), smoothstep(0.1, 0.06, n.z));
+  toon = mix(toon, vec3(0.97), smoothstep(0.1, 0.06, facing));
   lit = mix(lit, toon, uToon);
   lit = mix(lit, vec3(1.0), uFlash);
   gl_FragColor = vec4(lit, 1.0);

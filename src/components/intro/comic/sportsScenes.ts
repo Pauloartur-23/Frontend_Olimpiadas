@@ -234,13 +234,15 @@ export function buildBasquete(ctx: SceneCtx, a: BasketArt) {
   frameAt(tl, stage, P, OUT + 0.6, 7)
   // a câmera acompanha a bola até a cesta
   tl.to(rig, { tx: (XS + rim.x) / 2, ty: 3.3, yaw: -2, pitch: 0, roll: 0, dist: 11.5, duration: 0.45, ease: 'power2.out' }, OUT)
-  tl.to(rig, { tx: rim.x - 0.1, ty: rim.y - 0.2, yaw: 10, pitch: -8, dist: 4.6, roll: 3, duration: 0.55, ease: 'power2.inOut' }, OUT + 0.6)
+  tl.to(rig, { tx: rim.x - 0.1, ty: rim.y - 0.2, yaw: 10, pitch: -8, dist: 4.6, roll: 3, duration: 0.55, ease: 'power2.inOut' }, OUT + 0.52)
 
   // chuá: passa por dentro do aro e estica a rede
   const IN = OUT + 0.02 + FLY
   // sem parar no aro: desce pela rede quase na mesma velocidade com que chegou
   const NET = 0.26
   tl.to(ball, { x: rim.x + 0.04, y: rim.y - 1.05, duration: NET, ease: 'none' }, IN)
+  // a câmera já desce junto: a bola vai do alto ao centro da tela sem voltar para cima
+  tl.to(rig, { tx: rim.x + 0.04, ty: rim.y - 1.05, tz: rim.z, duration: NET, ease: 'none' }, IN)
   tl.to(ball.spin, { x: -6, y: 0, z: 3, duration: 0.1 }, IN)
   tl.call(() => ctx.fx.pow('CHUÁ!', rim.x, rim.y + 0.3, rim.z), [], IN + 0.12)
   tl.call(() => ctx.fx.speed(0.6, 0.8), [], IN + 0.12)
@@ -253,8 +255,7 @@ export function buildBasquete(ctx: SceneCtx, a: BasketArt) {
   const fall = { t: 0 }
   const f0 = { x: rim.x + 0.04, y: rim.y - 1.05, z: rim.z }
   const f1 = { x: rim.x - 0.3, y: 1.4, z: 1.2 }
-  const c0 = { x: rim.x - 0.1, y: rim.y - 0.2, z: 0 }
-  const endR = 0.6
+    const endR = 0.6
   tl.to(ball.spin, { x: 1.5, y: 18, z: 1, duration: DUR, ease: 'power2.in' }, DROP)
   tl.fromTo(fall, { t: 0 }, {
     t: 1,
@@ -268,11 +269,10 @@ export function buildBasquete(ctx: SceneCtx, a: BasketArt) {
       ball.y = f0.y + (f1.y - f0.y) * t
       ball.z = f0.z + (f1.z - f0.z) * t
       ball.r = R + (endR - R) * t
-      // a câmera fica de frente e mantém a bola no centro
-      const k = Math.min(1, t * 2)
-      rig.tx = c0.x + (ball.x - c0.x) * k
-      rig.ty = c0.y + (ball.y - c0.y) * k
-      rig.tz = c0.z + (ball.z - c0.z) * k
+      // a câmera fica de frente, presa na bola: ela fica no centro da tela
+      rig.tx = ball.x
+      rig.ty = ball.y
+      rig.tz = ball.z
     },
   }, DROP)
   tl.to(rig, { yaw: 0, pitch: 0, roll: 0, dist: 3.2, fov: 34, duration: DUR, ease: 'power2.inOut' }, DROP)

@@ -157,7 +157,7 @@ export function buildVolei(ctx: SceneCtx, a: VoleiArt) {
   const narrow = stage.camera.aspect < 1
   whipIn(ctx, tl, 0, { tx: b.x(narrow ? 0.3 : 0.45), ty: b.y(0.64) + 1.2, tz: 0, yaw: 2, pitch: 0, dist: 11, roll: 0, fov: 32 })
   // no celular a câmera se afasta para caber as duas no levantamento
-  tl.to(rig, { tx: b.x(narrow ? 0.52 : 0.5), ty: b.y(0.66) + (narrow ? 1.3 : 2.1), dist: narrow ? 15 : 9.5, yaw: -3, duration: 1.0, ease: 'sine.inOut' }, 0.45)
+  tl.to(rig, { tx: b.x(narrow ? 0.52 : 0.5), ty: b.y(0.66) + (narrow ? 1.7 : 2.1), dist: narrow ? 12.5 : 9.5, yaw: -3, duration: 1.0, ease: 'sine.inOut' }, 0.45)
 
   // levantadora parada perto da rede
   put(tl, b, setter, 0, 0.66, 0.63)
@@ -319,7 +319,7 @@ export function buildTenis(ctx: SceneCtx, a: TenisArt) {
   tl.call(() => { stage.ballOrder = 3.5 }, [], OVER)
   const BOUNCE = OVER + 0.13
   tl.to(fb.p, { u: 0.44, f: 0.475, h: 0, duration: BOUNCE - OVER, ease: 'power1.in', onUpdate: fb.sync }, OVER)
-  tl.to(rig, { tx: b.x(0.5), ty: b.y(0.64) + 0.4, dist: 10.5, yaw: 0, roll: 0, duration: 0.45, ease: 'power2.inOut' }, HIT + 0.05)
+  tl.to(rig, { tx: b.x(0.5), ty: b.y(0.64) + 0.4, dist: stage.camera.aspect < 1 ? 8.5 : 10.5, yaw: 0, roll: 0, duration: 0.45, ease: 'power2.inOut' }, HIT + 0.05)
   impact(ctx, tl, BOUNCE, { x: b.x(0.44), y: b.y(0.475), z: 0.3, text: 'TOC!', squashDeg: 90, squash: 0.5, strength: 0.4, shake: 0.1, quiet: true })
   fb.fly(tl, BOUNCE + 0.01, 0.45, 0.41, 0.39, 0.6, 0.5)
   tl.set(ball, { visible: false }, BOUNCE + 0.5)
