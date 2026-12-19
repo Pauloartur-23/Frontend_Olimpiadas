@@ -219,7 +219,8 @@ export function buildBasquete(ctx: SceneCtx, a: BasketArt) {
   const STEP = 0.13
   const D0 = CATCH
   const G = D0 + 8 * STEP
-  for (let k = 0; k < 8; k++) frameAt(tl, stage, D, D0 + k * STEP, k)
+  // cada pose entra meio passo antes, para a mão chegar junto com a bola
+  for (let k = 0; k < 8; k++) frameAt(tl, stage, D, D0 + Math.max(0, k - 0.5) * STEP, k)
   tl.to(D.pos, { x: XS - X0, duration: 8 * STEP, ease: 'none' }, D0)
   tl.to(rig, { tx: XS + 0.6, ty: 1.9, yaw: -8, dist: 6.2, duration: 1.4, ease: 'power2.inOut' }, 0.3)
   // onde a bola desenhada está no quadro do arremesso em que ele junta a bola
