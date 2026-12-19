@@ -1,5 +1,5 @@
 import { gsap } from 'gsap'
-import type { Texture } from 'three'
+import { CanvasTexture, type Texture } from 'three'
 import { skinIndex } from '../ballShader'
 import type { Sprite } from './ComicStage'
 import { frameAt, glueBall, impact, moveGlue, slowmo, whipIn, whipOut, type SceneCtx } from './kit'
@@ -248,6 +248,16 @@ export function buildTenis(ctx: SceneCtx, a: TenisArt) {
   const ball = stage.ball
   // linha de fundo de perto (f 0,85): a quadra de duplas (10,97 m) ocupa 0,876 da imagem
   const b = flatBoard(ctx, a.bg, 16, 0.06, 0.85, 12.5)
+  // celular alto: a arte termina antes da borda de baixo; o laranja da quadra continua por baixo
+  const c = document.createElement('canvas')
+  c.width = 16
+  c.height = 4
+  const g = c.getContext('2d')!
+  g.fillStyle = 'rgb(252,104,11)'
+  g.fillRect(0, 0, 16, 4)
+  const floor = new CanvasTexture(c)
+  floor.colorSpace = a.bg.colorSpace
+  ctx.stage.addSprite([floor], { w: 16, x: b.x(0.5), y: -b.H / 2 - 1.98, z: 0, renderOrder: 0 })
   const NET_F = 0.53
   // a rede passa um pouco das linhas de duplas (12,8 m)
   const net = stage.addSprite([a.net], { w: 12.8 * b.k(NET_F), x: b.x(0.5), y: b.y(NET_F), z: 0.01, anchor: 'bottom', renderOrder: 4 })
