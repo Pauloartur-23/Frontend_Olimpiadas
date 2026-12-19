@@ -319,7 +319,7 @@ export function buildTenis(ctx: SceneCtx, a: TenisArt) {
   tl.call(() => { stage.ballOrder = 3.5 }, [], OVER)
   const BOUNCE = OVER + 0.13
   tl.to(fb.p, { u: 0.44, f: 0.475, h: 0, duration: BOUNCE - OVER, ease: 'power1.in', onUpdate: fb.sync }, OVER)
-  tl.to(rig, { tx: b.x(0.5), ty: b.y(0.64) + 0.4, dist: stage.camera.aspect < 1 ? 8.5 : 10.5, yaw: 0, roll: 0, duration: 0.45, ease: 'power2.inOut' }, HIT + 0.05)
+  tl.to(rig, { tx: b.x(0.5), ty: b.y(0.64) + (stage.camera.aspect < 1 ? 0.9 : 0.4), dist: stage.camera.aspect < 1 ? 8.5 : 10.5, yaw: 0, roll: 0, duration: 0.45, ease: 'power2.inOut' }, HIT + 0.05)
   impact(ctx, tl, BOUNCE, { x: b.x(0.44), y: b.y(0.475), z: 0.3, text: 'TOC!', squashDeg: 90, squash: 0.5, strength: 0.4, shake: 0.1, quiet: true })
   fb.fly(tl, BOUNCE + 0.01, 0.45, 0.41, 0.39, 0.6, 0.5)
   tl.set(ball, { visible: false }, BOUNCE + 0.5)

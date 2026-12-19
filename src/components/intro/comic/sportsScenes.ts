@@ -158,7 +158,10 @@ export function buildBasquete(ctx: SceneCtx, a: BasketArt) {
   const rim = { x: hoopX + (0.173 - 0.5) * HOOP_W, y: 0.704 * HOOP_W * 1.5, z: 0.08 }
   arena(stage, a.bg, ox, 0.58)
   const back = stage.addSprite([a.hoop], { w: HOOP_W, x: hoopX, y: 0, z: -0.4, anchor: 'bottom', renderOrder: 3 })
-  const front = stage.addSprite([a.hoopFront], { w: HOOP_W, x: hoopX, y: 0, z: 0.35, anchor: 'bottom', renderOrder: 6 })
+  // as duas camadas no mesmo plano (não se separam quando a câmera passa por baixo);
+  // a da frente ignora a profundidade e fica sobre a bola pela ordem de desenho
+  const front = stage.addSprite([a.hoopFront], { w: HOOP_W, x: hoopX, y: 0, z: -0.4, anchor: 'bottom', renderOrder: 6 })
+  front.mat.depthTest = false
   const X0 = ox - 4.6
   const XS = ox - 3.9
   const P = stage.addSprite(a.poses, { w: PW, x: X0, y: 0, z: 0, billboard: 0.9, anchor: 'bottom', renderOrder: 5 })

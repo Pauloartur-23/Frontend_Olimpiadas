@@ -211,7 +211,7 @@ void main() {
   vec3 toon = col * band;
   toon = mix(toon, vec3(1.0), smoothstep(0.62, 0.68, spec) * 0.85);
   // borda medida contra a direção da câmera (com perspectiva, n.z não chega a 0 na borda)
-  float facing = max(dot(n, normalize(-vViewPos)), 0.0);
+  float facing = max(dot(n, isOrthographic ? vec3(0.0, 0.0, 1.0) : normalize(-vViewPos)), 0.0);
   float ink = smoothstep(0.30, 0.24, facing);
   toon = mix(toon, hex(20.0, 18.0, 28.0), ink);
   // borda branca fina por fora do traço, como o recorte dos atletas
