@@ -69,7 +69,7 @@ const finish = () =>
   run(async () => {
     await authApi.registerConfirm(email.value.trim(), code.value, name.value.trim(), password.value)
     await auth.login(email.value, password.value)
-    await layout.value?.leave()
+    await layout.value?.leave((route.query.next as string) || '/')
     toast.success(`Conta criada. Bem-vindo, ${auth.firstName}!`)
     router.replace((route.query.next as string) || '/')
   })
@@ -84,7 +84,7 @@ async function resend() {
 async function google(credential: string) {
   try {
     await auth.loginWithGoogle(credential)
-    await layout.value?.leave()
+    await layout.value?.leave((route.query.next as string) || '/')
     router.replace((route.query.next as string) || '/')
   } catch (e) {
     toast.error(e instanceof ApiError ? e.message : 'O Google não confirmou a entrada.')

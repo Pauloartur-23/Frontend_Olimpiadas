@@ -21,7 +21,7 @@ const error = ref('')
 const loading = ref(false)
 
 async function goNext() {
-  await layout.value?.leave()
+  await layout.value?.leave((route.query.next as string) || '/')
   router.replace((route.query.next as string) || '/')
 }
 

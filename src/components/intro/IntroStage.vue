@@ -19,6 +19,8 @@ const trailEl = ref<SVGPolylineElement>()
 const fallbackEl = ref<SVGCircleElement>()
 const ringEl = ref<SVGGElement>()
 const loaderEl = ref<SVGGElement>()
+/** carregando depois do login: some os anéis e aparece o texto */
+const exiting = ref(false)
 const rimEl = ref<SVGGElement>()
 const netEl = ref<SVGGElement>()
 const sceneryEl = ref<SVGGElement>()
@@ -290,19 +292,31 @@ function skip() {
   film.value?.skip()
 }
 
-/** Depois do login: a bola sai da lateral, gira no centro como carregando e enche a tela. */
-function exit(): Promise<void> {
+/**
+ * Depois do login: a bola sai da lateral girando, para no centro como carregando
+ * enquanto a próxima página carrega (no mínimo ~1,2 s, no máximo 6 s) e depois enche a tela.
+ */
+function exit(ready: Promise<unknown> = Promise.resolve()): Promise<void> {
   return new Promise((resolve) => {
     idleLoop?.kill()
     if (reduced) return resolve()
-    heroMode.value = 'center'
-    const t = gsap.timeline({ onComplete: resolve })
-    t.to(ball.spin, { x: 0.5, y: 12, z: 0.6, duration: 0.7, ease: 'power2.in' }, 0)
-    t.to(fx, { loader: 1, duration: 0.4 }, 0.45)
-    t.to(fx, { loader: 0, duration: 0.25 }, 1.45)
-    t.to(ball, { flash: 0.35, duration: 0.2 }, 1.5)
-    t.to(exitFx, { scale: 10, duration: 0.6, ease: 'power3.in' }, 1.55)
-    if (canvas.value) t.to(canvas.value, { autoAlpha: 0, duration: 0.25 }, 1.95)
+    // celular: espera a folha do login sumir antes de a bola passar por cima dela
+    const d = window.matchMedia('(width >= 48rem) and (min-aspect-ratio: 21/20)').matches ? 0 : 0.25
+    const t = gsap.timeline()
+    t.call(() => { heroMode.value = 'center' }, [], d)
+    t.to(ball.spin, { x: 0.5, y: 12, z: 0.6, duration: 0.7, ease: 'power2.in' }, d)
+    t.call(() => { exiting.value = true }, [], d + 0.4)
+    t.to(fx, { loader: 1, duration: 0.35 }, d + 0.45)
+    const minSpin = new Promise<void>((r) => void t.call(r, [], d + 1.7))
+    const cap = new Promise<void>((r) => setTimeout(r, 6000))
+    void Promise.race([Promise.all([minSpin, ready.catch(() => undefined)]), cap]).then(() => {
+      const o = gsap.timeline({ onComplete: resolve })
+      o.to(fx, { loader: 0, duration: 0.2 }, 0)
+      o.call(() => { exiting.value = false }, [], 0)
+      // a bola cresce inteira (sem clarear) e some num fade curto, revelando a página
+      o.to(exitFx, { scale: 10, duration: 0.6, ease: 'power3.in' }, 0.05)
+      if (canvas.value) o.to(canvas.value, { autoAlpha: 0, duration: 0.3 }, 0.45)
+    })
   })
 }
 
@@ -658,13 +672,14 @@ const netMesh = (() => {
       </g>
 
       <!-- camada da tela (não segue a câmera) -->
-      <g ref="ringEl" class="ring" opacity="0">
+      <g ref="ringEl" class="ring" :class="{ loading: exiting }" opacity="0">
         <circle r="146" class="ring-a" />
         <circle r="172" class="ring-b" />
         <g ref="loaderEl" opacity="0">
           <circle r="124" class="loader-track" />
           <circle r="124" class="loader-arc" pathLength="100" />
         </g>
+        <text v-if="exiting" y="178" class="loader-text">Carregando</text>
       </g>
       <circle v-if="!useGL" ref="fallbackEl" class="fallback-ball" r="0" />
     </svg>
@@ -732,6 +747,16 @@ const netMesh = (() => {
   .fx :deep(.fx-ring) { fill: none; stroke: #fff; stroke-opacity: 0.9; stroke-width: 3; }
   .fx :deep(.fx-ray) { stroke: var(--court-500); stroke-width: 4; stroke-linecap: round; }
   .ring { pointer-events: none; }
+  .ring.loading .ring-a, .ring.loading .ring-b { opacity: 0; transition: opacity 0.25s ease; }
+  .ring.loading .loader-arc { stroke-width: 6; }
+  .ring.loading .loader-track { stroke-width: 6; }
+  .loader-text {
+    font: 600 17px/1 var(--font-mono, monospace);
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    text-anchor: middle;
+    fill: oklch(98% 0.006 85 / 0.85);
+  }
   .ring-a { fill: none; stroke: var(--court-500); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
   .ring-b {
     fill: none;

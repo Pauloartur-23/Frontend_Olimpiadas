@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { gsap } from 'gsap'
 import { defineAsyncComponent, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import type IntroStageType from '@/components/intro/IntroStage.vue'
 import { markIntroSeen, shouldPlayIntro } from '@/composables/useIntro'
 
@@ -19,6 +20,7 @@ const intro = !reduced && shouldPlayIntro()
 const phase = ref<'intro' | 'settled'>(intro ? 'intro' : 'settled')
 const sheet = ref<HTMLElement>()
 const stage = ref<InstanceType<typeof IntroStageType>>()
+const router = useRouter()
 
 /** Fim da abertura: a bola já está na lateral e o login entra do outro lado. */
 function settle() {
@@ -30,12 +32,22 @@ function settle() {
   gsap.from(sheet.value.querySelectorAll('.sheet-inner > *'), { y: 18, autoAlpha: 0, duration: 0.6, stagger: 0.06, delay: 0.25, ease: 'power3.out' })
 }
 
-/** Chamado logo depois de entrar: a folha some e a bola vai ao centro e enche a tela. */
-async function leave() {
+/** Baixa as telas da rota de destino enquanto a bola gira no centro. */
+function preload(to: string): Promise<unknown> {
+  const loaders = router
+    .resolve(to)
+    .matched.flatMap((m) => Object.values(m.components ?? {}))
+    .map((c) => (typeof c === 'function' ? (c as () => Promise<unknown>)() : null))
+  return Promise.all(loaders)
+}
+
+/** Chamado logo depois de entrar: a folha some, a bola gira no centro até a página estar pronta. */
+async function leave(to = '/') {
   markIntroSeen()
+  const ready = preload(to)
   if (reduced) return
-  gsap.to(sheet.value!, { autoAlpha: 0, y: 24, duration: 0.45, ease: 'power2.in' })
-  await stage.value?.exit()
+  gsap.to(sheet.value!, { autoAlpha: 0, y: 24, duration: 0.3, ease: 'power2.in' })
+  await stage.value?.exit(ready)
 }
 
 defineExpose({ leave })
