@@ -157,7 +157,7 @@ export function buildVolei(ctx: SceneCtx, a: VoleiArt) {
   const narrow = stage.camera.aspect < 1
   whipIn(ctx, tl, 0, { tx: b.x(narrow ? 0.3 : 0.45), ty: b.y(0.64) + 1.2, tz: 0, yaw: 2, pitch: 0, dist: 11, roll: 0, fov: 32 })
   // no celular a câmera se afasta para caber as duas no levantamento
-  tl.to(rig, { tx: b.x(narrow ? 0.52 : 0.5), ty: b.y(0.66) + 1.3, dist: narrow ? 15 : 9.5, yaw: -3, duration: 1.0, ease: 'sine.inOut' }, 0.45)
+  tl.to(rig, { tx: b.x(narrow ? 0.52 : 0.5), ty: b.y(0.66) + (narrow ? 1.3 : 2.1), dist: narrow ? 15 : 9.5, yaw: -3, duration: 1.0, ease: 'sine.inOut' }, 0.45)
 
   // levantadora parada perto da rede
   put(tl, b, setter, 0, 0.66, 0.63)
@@ -325,7 +325,8 @@ export function buildTenis(ctx: SceneCtx, a: TenisArt) {
   tl.set(ball, { visible: false }, BOUNCE + 0.5)
 
   const end = BOUNCE + 0.55
-  whipOut(ctx, tl, end - 0.22)
+  // gira para o lado de dentro do fundo
+  whipOut(ctx, tl, end - 0.22, -1)
   tl.call(() => {
     stage.shadowOn = true
     stage.widen = 0.7
