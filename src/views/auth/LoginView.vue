@@ -35,7 +35,10 @@ async function submit() {
     await auth.login(email.value, password.value)
     await goNext()
   } catch (e) {
-    error.value = e instanceof ApiError ? e.message : auth.isLogged ? PAGE_FAIL : 'Não foi possível entrar agora.'
+    if (e instanceof ApiError) {
+      // senha errada: o texto padrão do servidor é técnico demais
+      error.value = e.status === 401 || e.status === 403 ? 'E-mail ou senha incorretos.' : e.message
+    } else error.value = auth.isLogged ? PAGE_FAIL : 'Não foi possível entrar agora.'
   } finally {
     loading.value = false
   }
