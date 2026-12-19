@@ -15,6 +15,8 @@ export interface ComicFx {
   speed: (amount: number, dur?: number) => void
   caption: (t: { n: string; sport: string; move: string } | null) => void
   pow: (text: string, x: number, y: number, z?: number) => void
+  /** tira as onomatopeias da tela (troca de cena) */
+  clear: () => void
 }
 
 export interface SportArt {
@@ -142,7 +144,10 @@ export function whipOut(ctx: SceneCtx, tl: gsap.core.Timeline, at: number) {
 /** Entrada de cena: começa girada e assenta no enquadramento. */
 export function whipIn(ctx: SceneCtx, tl: gsap.core.Timeline, at: number, to: Partial<typeof ctx.stage.rig>) {
   const r = ctx.stage.rig
-  tl.set(r, { ...to, yaw: (to.yaw ?? 0) - 40, roll: (to.roll ?? 0) - 8, shake: 0 }, at)
+  tl.call(() => ctx.fx.clear(), [], at)
+  // gira a partir do lado de dentro do ginásio (do lado de fora aparece a borda do fundo)
+  const d = (to.yaw ?? 0) < -5 ? 1 : -1
+  tl.set(r, { ...to, yaw: (to.yaw ?? 0) + 40 * d, roll: (to.roll ?? 0) + 8 * d, shake: 0 }, at)
   tl.to(r, { yaw: to.yaw ?? 0, roll: to.roll ?? 0, duration: 0.45, ease: 'power3.out' }, at)
 }
 

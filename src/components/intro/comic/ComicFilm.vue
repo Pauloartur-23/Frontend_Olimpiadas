@@ -113,6 +113,9 @@ const fx: ComicFx = {
   caption(t) {
     caption.value = t
   },
+  clear() {
+    pows.value = []
+  },
   pow(text, x, y, z = 0.3) {
     if (!stage) return
     const [px, py] = stage.project(x, y, z)
@@ -121,7 +124,8 @@ const fx: ComicFx = {
     const sx = Math.min(Math.max(px, r.width * 0.06), r.width * 0.62)
     const sy = Math.min(Math.max(py, r.height * 0.22), r.height * 0.85)
     const id = ++powId
-    pows.value.push({ id, text, x: sx, y: sy })
+    // uma palavra por vez: a nova tira a anterior
+    pows.value = [{ id, text, x: sx, y: sy }]
     setTimeout(() => (pows.value = pows.value.filter((p) => p.id !== id)), 1400)
   },
 }

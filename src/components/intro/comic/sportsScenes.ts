@@ -57,7 +57,7 @@ export function buildHandebol(ctx: SceneCtx, a: SportArt) {
   whipIn(ctx, tl, 0, { tx: ox - 3.4, ty: 1.4, tz: 0, yaw: -18, pitch: 3, dist: 8.6, roll: 0, fov: 32 })
   tl.set(P.pos, { x: 0, y: 0, rot: 0, scale: 1 }, 0)
   tl.set(ball, { visible: false, r: R, skinA: skinIndex('handebol'), skinB: skinIndex('handebol'), mix: 0, squash: 0 }, 0)
-  tl.call(() => ctx.fx.caption({ n: '03', sport: 'Handebol', move: 'arremesso' }), [], 0.2)
+  tl.call(() => ctx.fx.caption({ n: '03', sport: 'Handebol', move: 'arremesso' }), [], 0)
   frameAt(tl, stage, P, 0, 0)
 
   // corrida com a bola na mão
@@ -86,13 +86,28 @@ export function buildHandebol(ctx: SceneCtx, a: SportArt) {
   tl.set(ball, { x: h.x + R, y: h.y, z: h.z, visible: true }, REL)
   tl.set(ball.spin, { x: 0, y: 4, z: -16 }, REL)
   impact(ctx, tl, REL + 0.02, { x: h.x, y: h.y, text: 'ZUM!', squashDeg: 0, squash: 0.3, strength: 0.7 })
-  tl.to(rig, { yaw: 10, pitch: -2, roll: 2, duration: 0.4, ease: 'sine.inOut' }, REL + 0.02)
 
   const fly = 0.55
   tl.to(ball, { x: goal.x, y: goal.y, z: goal.z, duration: fly, ease: 'power1.in' }, REL + 0.04)
   // o gol está pintado bem no fundo: a bola cresce no caminho para não sumir de tão longe
   tl.to(ball, { r: 0.42, duration: fly, ease: 'power1.in' }, REL + 0.04)
-  tl.to(rig, { tx: goal.x - 3, ty: goal.y - 0.6, tz: goal.z + 4, yaw: 24, pitch: 2, roll: 0, dist: 8, fov: 40, duration: fly + 0.1, ease: 'power3.in' }, REL + 0.08)
+  // a câmera vai junto com a bola, para ela não sair da tela antes do gol
+  const chase = { t: 0 }
+  const c0 = { x: XA + 0.2, y: 2.3, z: 0 }
+  tl.fromTo(chase, { t: 0 }, {
+    t: 1,
+    duration: fly,
+    ease: 'none',
+    immediateRender: false,
+    onUpdate: () => {
+      // alcança a bola logo no começo e depois anda colada nela
+      const k = Math.min(1, chase.t * 3)
+      rig.tx = c0.x + (ball.x - c0.x) * k
+      rig.ty = c0.y + (ball.y - c0.y) * k
+      rig.tz = c0.z + (ball.z - c0.z) * k
+    },
+  }, REL + 0.04)
+  tl.to(rig, { yaw: 18, pitch: 0, roll: 0, dist: 6, fov: 40, duration: fly, ease: 'power1.in' }, REL + 0.04)
   impact(ctx, tl, REL + 0.04 + fly, { x: goal.x, y: goal.y, z: goal.z, text: 'GOL!', squashDeg: 0, squash: 0.4, strength: 0.6, shake: 0.2 })
   tl.to(ball, { y: 0.45, duration: 0.5, ease: 'bounce.out' }, REL + 0.06 + fly)
   frameAt(tl, stage, P, REL + 0.3, 7)
@@ -148,18 +163,23 @@ export function buildBasquete(ctx: SceneCtx, a: BasketArt) {
   whipIn(ctx, tl, 0, { tx: X0 + 0.2, ty: 1.7, tz: 0, yaw: -14, pitch: 2, dist: 7.2, roll: 0, fov: 32 })
   tl.set(P.pos, { x: 0, y: 0, rot: 0, scale: 1 }, 0)
   tl.set([back.pos, front.pos], { y: 0, rot: 0, scale: 1 }, 0)
-  tl.call(() => ctx.fx.caption({ n: '05', sport: 'Basquete', move: 'drible e arremesso' }), [], 0.2)
+  // no giro de entrada as duas camadas do aro se separam: a da frente entra depois
+  tl.set(front.pos, { opacity: 0 }, 0)
+  tl.to(front.pos, { opacity: 1, duration: 0.2 }, 0.6)
+  tl.call(() => ctx.fx.caption({ n: '05', sport: 'Basquete', move: 'drible e arremesso' }), [], 0)
   tl.call(() => { stage.ballOrder = 5.5 }, [], 0)
   frameAt(tl, stage, P, 0, 7)
 
   // o passe chega da esquerda até a mão; na hora em que pega, vale a bola desenhada
   const CATCH = 0.55
-  tl.set(ball, { x: X0 - 6, y: 2.4, z: 0.6, r: R, visible: true, skinA: skinIndex('basquete'), skinB: skinIndex('basquete'), mix: 0, squash: 0 }, 0)
-  tl.set(ball.spin, { x: 0, y: 0, z: 9 }, 0)
+  // o passe vem da frente dele (da direita, do lado da cesta)
+  tl.set(ball, { x: X0 + 5.5, y: 2.4, z: 0.6, r: R, visible: true, skinA: skinIndex('basquete'), skinB: skinIndex('basquete'), mix: 0, squash: 0 }, 0)
+  tl.set(ball.spin, { x: 0, y: 0, z: -9 }, 0)
   const p1 = { x: X0 + (BOLA[0].u - 0.5) * PW, y: BOLA[0].v * PH }
   tl.to(ball, { x: p1.x, z: 0.02, duration: CATCH, ease: 'none' }, 0)
   tl.to(ball, { keyframes: [{ y: 2.9, duration: CATCH * 0.45, ease: 'power1.out' }, { y: p1.y, duration: CATCH * 0.55, ease: 'power1.in' }] }, 0)
-  frameAt(tl, stage, P, CATCH - 0.08, 0)
+  // pegou: no mesmo instante some a bola 3D e entra o quadro com a bola desenhada
+  frameAt(tl, stage, P, CATCH, 0)
   tl.set(ball, { visible: false }, CATCH)
 
   // quica três vezes andando até o lugar do arremesso
@@ -179,7 +199,7 @@ export function buildBasquete(ctx: SceneCtx, a: BasketArt) {
   tl.to(P.pos, { y: LIFT, duration: 0.3, ease: 'power2.out' }, JUMP)
   const REL = JUMP + 0.26
   frameAt(tl, stage, P, REL, 5)
-  tl.to(rig, { tx: XS + 0.9, ty: 2.6, yaw: 6, pitch: -4, dist: 5.2, roll: -2, duration: 0.5, ease: 'power2.inOut' }, JUMP - 0.1)
+  tl.to(rig, { tx: XS + 0.45, ty: 2.6, yaw: 6, pitch: -4, dist: 5.4, roll: -2, duration: 0.5, ease: 'power2.inOut' }, JUMP - 0.1)
   slowmo(ctx, tl, REL - 0.02, 0.35, 0.25)
 
   // solta: a bola 3D toma o lugar da desenhada e voa em arco até o aro

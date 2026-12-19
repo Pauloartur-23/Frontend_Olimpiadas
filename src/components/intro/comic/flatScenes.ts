@@ -56,6 +56,9 @@ export interface Seq {
 export function seq(ctx: SceneCtx, b: Board, frames: Texture[], frameW: number, standPx: number, fRef: number, order: number, meters = 1.75): Seq {
   const w = (frameW / standPx) * meters * b.k(fRef)
   const sprite = ctx.stage.addSprite(frames, { w, x: 0, y: 0, z: 0.02 + order * 0.001, anchor: 'bottom', renderOrder: order })
+  // já nasce na estação do esporte: em x = 0 ele apareceria na cena do futsal
+  sprite.pos.x = b.x(0.5)
+  sprite.pos.y = b.y(fRef)
   return { sprite, fRef }
 }
 
@@ -149,8 +152,10 @@ export function buildVolei(ctx: SceneCtx, a: VoleiArt) {
   tl.set(ball.spin, { x: -6, y: 1, z: 0 }, 0)
   tl.set(fb.p, { u: 0.86, f: 0.72, h: 4.2 }, 0)
   tl.call(fb.sync, [], 0)
-  whipIn(ctx, tl, 0, { tx: b.x(0.5), ty: b.y(0.64) + 1.2, tz: 0, yaw: 2, pitch: 0, dist: 11, roll: 0, fov: 32 })
-  tl.to(rig, { tx: b.x(0.47), ty: b.y(0.66) + 1.3, dist: 9.5, yaw: -3, duration: 1.5, ease: 'sine.inOut' }, 0.45)
+  // tela em pé: começa na atacante, que vem do canto, e acompanha a corrida dela
+  const narrow = stage.camera.aspect < 1
+  whipIn(ctx, tl, 0, { tx: b.x(narrow ? 0.3 : 0.45), ty: b.y(0.64) + 1.2, tz: 0, yaw: 2, pitch: 0, dist: 11, roll: 0, fov: 32 })
+  tl.to(rig, { tx: b.x(narrow ? 0.42 : 0.47), ty: b.y(0.66) + 1.3, dist: 9.5, yaw: -3, duration: 1.5, ease: 'sine.inOut' }, 0.45)
 
   // levantadora parada perto da rede
   put(tl, b, setter, 0, 0.58, 0.63)
@@ -188,21 +193,26 @@ export function buildVolei(ctx: SceneCtx, a: VoleiArt) {
 
   // o levantamento: sobe e cai na mão dela
   tl.call(() => fb.fromWorld(0.66), [], 1.33)
-  fb.fly(tl, 1.34, HIT - 0.1 - 1.34, 0.46, 0.72, 2.6, 1.4)
-  glueBall(tl, stage, spiker.sprite, HAND.u, HAND.v, HIT, HIT + 0.02, 0.1)
+  // a mão dela na batida, em coordenadas da bola (ela está em u 0,42, f 0,725, 1 m no ar)
+  const kS = b.k(0.725)
+  const hand = { u: 0.42 + ((HAND.u - 0.5) * (239 / 339) * 1.75 * kS) / b.W, h: HAND.v * (416 / 339) * 1.75 + 1.0 }
+  fb.fly(tl, 1.34, HIT - 1.34, hand.u, 0.722, hand.h, 1.4)
   tl.to(rig, { tx: b.x(0.45), ty: b.y(0.72) + 3.2, dist: 5.4, yaw: 5, roll: -3, duration: HIT - 1.5, ease: 'power2.in' }, 1.5)
 
   // a batida: a bola passa por cima da rede e cai na quadra do outro lado
   slowmo(ctx, tl, HIT - 0.05, 0.45, 0.15)
   tl.set(ball.spin, { x: -16, y: 0, z: 0 }, HIT)
   impact(ctx, tl, HIT, { x: b.x(0.46), y: b.y(0.72) + 3.4, z: 0.3, text: 'PÁ!', squashDeg: 300, squash: 0.4 })
-  tl.call(() => fb.fromWorld(0.72), [], HIT + 0.025)
-  const LAND = HIT + 0.34
-  fb.fly(tl, HIT + 0.03, LAND - HIT - 0.03, 0.6, 0.535, 0, 0, 'power1.in')
-  tl.call(() => { stage.ballOrder = 3.5 }, [], HIT + 0.2)
-  tl.to(rig, { tx: b.x(0.57), ty: b.y(0.56) + 0.6, dist: 8, yaw: 0, roll: 0, duration: 0.45, ease: 'power2.inOut' }, HIT + 0.06)
-  impact(ctx, tl, LAND, { x: b.x(0.6), y: b.y(0.535), z: 0.3, text: 'TUM!', squashDeg: 90, squash: 0.45, strength: 0.6, shake: 0.12 })
-  fb.fly(tl, LAND + 0.02, 0.55, 0.53, 0.47, 0.3, 1.1, 'none')
+  // passa por cima da faixa da rede e só então fica atrás dela; cai no fundo da quadra
+  // do outro lado, longe da levantadora
+  const OVER = HIT + 0.16
+  tl.to(fb.p, { u: 0.4, f: NET_F - 0.003, h: 2.95, duration: OVER - HIT - 0.01, ease: 'none', onUpdate: fb.sync }, HIT + 0.01)
+  tl.call(() => { stage.ballOrder = 3.5 }, [], OVER)
+  const LAND = OVER + 0.16
+  tl.to(fb.p, { u: 0.33, f: 0.52, h: 0, duration: LAND - OVER, ease: 'power1.in', onUpdate: fb.sync }, OVER)
+  tl.to(rig, { tx: b.x(0.42), ty: b.y(0.56) + 0.6, dist: 8, yaw: 0, roll: 0, duration: 0.45, ease: 'power2.inOut' }, HIT + 0.06)
+  impact(ctx, tl, LAND, { x: b.x(0.33), y: b.y(0.52), z: 0.3, text: 'TUM!', squashDeg: 90, squash: 0.45, strength: 0.6, shake: 0.12 })
+  fb.fly(tl, LAND + 0.02, 0.55, 0.26, 0.47, 0.3, 1.1, 'none')
   tl.set(ball, { visible: false }, LAND + 0.6)
 
   const end = LAND + 0.85
@@ -253,7 +263,8 @@ export function buildTenis(ctx: SceneCtx, a: TenisArt) {
   }
   const MAO = pt(0.768, 0.739)
   const LIFT = 0.22
-  const RAQ = pt(0.688, 0.939, LIFT)
+  // centro da cabeça da raquete no quadro 5 (a bola encosta por baixo do centro)
+  const RAQ = pt(0.71, 0.925, LIFT)
 
   tl.call(() => {
     stage.shadowOn = false
@@ -290,7 +301,8 @@ export function buildTenis(ctx: SceneCtx, a: TenisArt) {
   tl.set(ball, { visible: true }, TOSS)
   const APEX = RAQ.h + 0.9
   tl.to(fb.p, { u: RAQ.u, duration: HIT - TOSS, ease: 'none', onUpdate: fb.sync }, TOSS)
-  tl.to(fb.p, { keyframes: [{ h: APEX, duration: 0.6, ease: 'power2.out' }, { h: RAQ.h, duration: HIT - TOSS - 0.6, ease: 'power2.in' }], onUpdate: fb.sync }, TOSS)
+  // subida e descida de bola jogada (parábola): sem ficar parada no alto
+  tl.to(fb.p, { keyframes: [{ h: APEX, duration: 0.58, ease: 'power1.out' }, { h: RAQ.h, duration: HIT - TOSS - 0.58, ease: 'power1.in' }], onUpdate: fb.sync }, TOSS)
   tl.to(rig, { ty: b.y(PF) + 2.5, dist: 8.8, yaw: -3, duration: 0.6, ease: 'sine.inOut' }, TOSS)
   tl.to(rig, { tx: b.x(RAQ.u) - 0.2, ty: b.y(PF) + RAQ.h * b.k(PF) - 0.4, dist: 4.6, yaw: 6, roll: -3, duration: 0.45, ease: 'power2.in' }, HIT - 0.45)
 
@@ -303,12 +315,12 @@ export function buildTenis(ctx: SceneCtx, a: TenisArt) {
   tl.call(() => { stage.ballOrder = 3.5 }, [], OVER)
   const BOUNCE = OVER + 0.13
   tl.to(fb.p, { u: 0.44, f: 0.475, h: 0, duration: BOUNCE - OVER, ease: 'power1.in', onUpdate: fb.sync }, OVER)
-  tl.to(rig, { tx: b.x(0.48), ty: b.y(0.55) + 0.8, dist: 8.6, yaw: 0, roll: 0, duration: 0.45, ease: 'power2.inOut' }, HIT + 0.05)
+  tl.to(rig, { tx: b.x(0.5), ty: b.y(0.64) + 0.4, dist: 10.5, yaw: 0, roll: 0, duration: 0.45, ease: 'power2.inOut' }, HIT + 0.05)
   impact(ctx, tl, BOUNCE, { x: b.x(0.44), y: b.y(0.475), z: 0.3, text: 'TOC!', squashDeg: 90, squash: 0.5, strength: 0.4, shake: 0.1 })
   fb.fly(tl, BOUNCE + 0.01, 0.45, 0.41, 0.39, 0.6, 0.5)
   tl.set(ball, { visible: false }, BOUNCE + 0.5)
 
-  const end = BOUNCE + 0.8
+  const end = BOUNCE + 0.55
   whipOut(ctx, tl, end - 0.22)
   tl.call(() => {
     stage.shadowOn = true
