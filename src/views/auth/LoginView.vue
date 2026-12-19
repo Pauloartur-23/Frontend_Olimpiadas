@@ -10,6 +10,7 @@ import { ApiError } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
+const layout = ref<InstanceType<typeof AuthLayout>>()
 const router = useRouter()
 const route = useRoute()
 const toast = useToast()
@@ -19,7 +20,8 @@ const password = ref('')
 const error = ref('')
 const loading = ref(false)
 
-function goNext() {
+async function goNext() {
+  await layout.value?.leave()
   router.replace((route.query.next as string) || '/')
 }
 
@@ -28,7 +30,7 @@ async function submit() {
   loading.value = true
   try {
     await auth.login(email.value, password.value)
-    goNext()
+    await goNext()
   } catch (e) {
     error.value = e instanceof ApiError ? e.message : 'Não foi possível entrar agora.'
   } finally {
@@ -39,7 +41,7 @@ async function submit() {
 async function google(credential: string) {
   try {
     await auth.loginWithGoogle(credential)
-    goNext()
+    await goNext()
   } catch (e) {
     toast.error(e instanceof ApiError ? e.message : 'O Google não confirmou a entrada.')
   }
@@ -47,7 +49,7 @@ async function google(credential: string) {
 </script>
 
 <template>
-  <AuthLayout eyebrow="Bem-vindo de volta" title="Bora pro jogo">
+  <AuthLayout ref="layout" eyebrow="Bem-vindo de volta" title="Bora pro jogo">
     <form class="stack" novalidate @submit.prevent="submit">
       <TextField v-model="email" label="E-mail" type="email" inputmode="email" autocomplete="email" required />
       <TextField v-model="password" label="Senha" type="password" autocomplete="current-password" required />

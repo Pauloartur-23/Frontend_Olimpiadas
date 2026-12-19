@@ -13,6 +13,7 @@ import { useAuthStore } from '@/stores/auth'
 import StepDots from './StepDots.vue'
 
 const auth = useAuthStore()
+const layout = ref<InstanceType<typeof AuthLayout>>()
 const router = useRouter()
 const route = useRoute()
 const toast = useToast()
@@ -68,6 +69,7 @@ const finish = () =>
   run(async () => {
     await authApi.registerConfirm(email.value.trim(), code.value, name.value.trim(), password.value)
     await auth.login(email.value, password.value)
+    await layout.value?.leave()
     toast.success(`Conta criada. Bem-vindo, ${auth.firstName}!`)
     router.replace((route.query.next as string) || '/')
   })
@@ -82,6 +84,7 @@ async function resend() {
 async function google(credential: string) {
   try {
     await auth.loginWithGoogle(credential)
+    await layout.value?.leave()
     router.replace((route.query.next as string) || '/')
   } catch (e) {
     toast.error(e instanceof ApiError ? e.message : 'O Google não confirmou a entrada.')
@@ -90,7 +93,7 @@ async function google(credential: string) {
 </script>
 
 <template>
-  <AuthLayout :eyebrow="`Passo ${step} de 3`" :title="titles[step - 1]" :lead="leads[step - 1]">
+  <AuthLayout ref="layout" :eyebrow="`Passo ${step} de 3`" :title="titles[step - 1]" :lead="leads[step - 1]">
     <StepDots :step="step" :total="3" />
 
     <form v-if="step === 1" class="stack" novalidate @submit.prevent="sendEmail">

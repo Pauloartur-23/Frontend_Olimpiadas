@@ -39,6 +39,8 @@ export default defineConfig(({ mode }) => {
     resolve: {
       alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
     },
+    // a cena 3D da abertura (three.js) fica num pedaço próprio, carregado só no login
+    build: { chunkSizeWarningLimit: 700 },
     server: {
       proxy: {
         '/api': { target: env.VITE_PROXY_TARGET || 'http://127.0.0.1:8000', changeOrigin: true },
