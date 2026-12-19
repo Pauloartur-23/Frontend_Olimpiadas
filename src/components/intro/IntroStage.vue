@@ -59,12 +59,15 @@ const rim = { bend: 0, net: 0 }
 const fx = { loader: 0 }
 /** desvio da bola na tela: queda do alto, saída e zoom final */
 const exitFx = { dx: 0, dy: 0, scale: 1 }
+/** onde a bola do login está na tela antes dos efeitos (px) */
+const heroPx = { x: 0, y: 0, r: 1 }
 const anchor = { x: 0, y: 0, r: 0, ready: false }
 
 let renderer: BallRenderer | null = null
 /** o filme em quadrinho fica por cima do palco entre o carregando e o final */
 const film = ref<InstanceType<typeof ComicFilm>>()
 const filmOn = ref(false)
+const ballOver = ref(false)
 let filmReady = false
 let loaderDone = false
 let loaderTl: gsap.core.Timeline | null = null
@@ -196,6 +199,7 @@ function tick(time: number) {
   const sx = baseX + exitFx.dx * size.w
   const syPx = baseY + exitFx.dy * size.h
   const rPx = baseR * exitFx.scale
+  heroPx.x = baseX; heroPx.y = baseY; heroPx.r = baseR
 
   // anéis ficam no lugar da bola (não caem junto com ela)
   if (ringEl.value) {
@@ -384,9 +388,10 @@ function maybeStartFilm() {
 }
 
 /** Fim do filme: a bola volta do centro e vai para a lateral. */
-function onFilmDone() {
+function onFilmDone(spot?: { x: number; y: number; r: number }) {
   if (!playing.value) return
   filmOn.value = false
+  ballOver.value = true
   ball.visible = true
   // a bola de basquete que caiu da cesta continua no meio da tela, girando,
   // e vira a bola de futsal do login no caminho para a lateral
@@ -394,7 +399,14 @@ function onFilmDone() {
   ball.skinB = skinIndex('futsal')
   heroMode.value = 'center'
   gsap.fromTo(ball, { mix: 0 }, { mix: 1, duration: 0.3, ease: 'power1.inOut', delay: 0.35 })
-  gsap.fromTo(exitFx, { scale: 0.9 }, { scale: 1, duration: 0.5, ease: 'power2.out' })
+  // nasce em cima da bola do filme (mesmo centro e tamanho) e encolhe até o tamanho normal
+  if (spot && heroPx.r > 0) {
+    gsap.fromTo(
+      exitFx,
+      { scale: spot.r / heroPx.r, dx: (spot.x - heroPx.x) / size.w, dy: (spot.y - heroPx.y) / size.h },
+      { scale: 1, dx: 0, dy: 0, duration: 0.5, ease: 'power2.out', immediateRender: true },
+    )
+  } else gsap.fromTo(exitFx, { scale: 0.9 }, { scale: 1, duration: 0.5, ease: 'power2.out' })
   gsap.fromTo(ball.spin, { y: 18 }, { y: 1.1, duration: 1.4, ease: 'power3.out' })
   gsap.delayedCall(0.55, () => {
     if (!playing.value) return
@@ -702,7 +714,7 @@ const netMesh = (() => {
       <circle v-if="!useGL" ref="fallbackEl" class="fallback-ball" r="0" />
     </svg>
 
-    <canvas v-show="useGL" ref="canvas" class="ball-canvas" aria-hidden="true" />
+    <canvas v-show="useGL" ref="canvas" class="ball-canvas" :class="{ over: ballOver }" aria-hidden="true" />
 
     <ComicFilm
       v-if="props.mode === 'intro' && !reduced && useGL"
@@ -742,6 +754,8 @@ const netMesh = (() => {
   }
   .world, .ball-canvas { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; }
   .ball-canvas { pointer-events: none; }
+  /* depois do filme a bola do login fica por cima da arena que esmaece */
+  .ball-canvas.over { z-index: 1; }
   .film-layer { opacity: 0; visibility: hidden; transition: opacity 0.45s, visibility 0s 0.45s; }
   .film-layer.on { opacity: 1; visibility: visible; transition: opacity 0.2s; }
 

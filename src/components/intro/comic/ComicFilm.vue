@@ -16,7 +16,8 @@ const root = ref<HTMLDivElement>()
 const canvas = ref<HTMLCanvasElement>()
 const caption = ref<{ n: string; sport: string; move: string } | null>(null)
 const pows = ref<{ id: number; text: string; x: number; y: number }[]>([])
-const emit = defineEmits<{ ready: []; done: []; progress: [value: number] }>()
+type BallSpot = { x: number; y: number; r: number }
+const emit = defineEmits<{ ready: []; done: [ball?: BallSpot]; progress: [value: number] }>()
 
 let stage: ComicStage | null = null
 let tl: gsap.core.Timeline | null = null
@@ -104,7 +105,16 @@ function finish() {
   if (done) return
   done = true
   tl?.pause()
-  emit('done')
+  // a bola do filme some agora; a do login nasce no mesmo lugar e tamanho, e só a arena esmaece
+  let spot: BallSpot | undefined
+  if (stage?.ball.visible) spot = stage.ballScreen()
+  emit('done', spot)
+  // some no quadro seguinte, quando a bola do login já foi desenhada por cima (sem quadro vazio)
+  requestAnimationFrame(() => {
+    if (!stage) return
+    stage.ball.visible = false
+    stage.render(0)
+  })
 }
 
 async function prepare() {

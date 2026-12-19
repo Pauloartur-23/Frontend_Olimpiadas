@@ -291,6 +291,18 @@ export class ComicStage {
     return [((v.x + 1) / 2) * this.w, ((1 - v.y) / 2) * this.h]
   }
 
+  /** Centro e raio da bola na tela, em px (para a bola do login nascer exatamente em cima dela). */
+  ballScreen(): { x: number; y: number; r: number } {
+    const b = this.ball
+    const c = new Vector3(b.x, b.y, b.z).project(this.camera)
+    const up = new Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion).multiplyScalar(b.r)
+    const e = new Vector3(b.x + up.x, b.y + up.y, b.z + up.z).project(this.camera)
+    const x = ((c.x + 1) / 2) * this.w
+    const y = ((1 - c.y) / 2) * this.h
+    const r = Math.hypot(((e.x - c.x) / 2) * this.w, ((e.y - c.y) / 2) * this.h)
+    return { x, y, r }
+  }
+
   render(dt: number) {
     this.placeCamera()
     const yaw = (this.rig.yaw * Math.PI) / 180

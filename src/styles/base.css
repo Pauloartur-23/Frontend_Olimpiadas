@@ -1,5 +1,5 @@
 @layer base {
-  html { color-scheme: light dark; -webkit-tap-highlight-color: transparent; }
+  html { -webkit-tap-highlight-color: transparent; }
   body {
     background: var(--color-bg);
     color: var(--color-text);
