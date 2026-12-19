@@ -208,12 +208,12 @@ export function buildVolei(ctx: SceneCtx, a: VoleiArt) {
   const OVER = HIT + 0.16
   tl.to(fb.p, { u: 0.47, f: NET_F - 0.003, h: 3.3, duration: OVER - HIT - 0.01, ease: 'none', onUpdate: fb.sync }, HIT + 0.01)
   tl.call(() => { stage.ballOrder = 3.5 }, [], OVER)
-  const LAND = OVER + 0.16
-  tl.to(fb.p, { u: 0.49, f: 0.52, h: 0, duration: LAND - OVER, ease: 'power1.in', onUpdate: fb.sync }, OVER)
+  // a quadra do outro lado não aparece desta câmera: a bola cai atrás da rede e some
+  // na borda de baixo dela, sem quicar
+  const LAND = OVER + 0.2
+  tl.to(fb.p, { u: 0.49, f: NET_F - 0.01, h: 0.9, duration: LAND - OVER, ease: 'power1.in', onUpdate: fb.sync }, OVER)
   tl.to(rig, { tx: b.x(0.5), ty: b.y(0.56) + 0.6, dist: narrow ? 10 : 8, yaw: 0, roll: 0, duration: 0.45, ease: 'power2.inOut' }, HIT + 0.06)
-  impact(ctx, tl, LAND, { x: b.x(0.49), y: b.y(0.52), z: 0.3, text: 'TUM!', squashDeg: 90, squash: 0.45, strength: 0.6, shake: 0.12, quiet: true })
-  fb.fly(tl, LAND + 0.02, 0.55, 0.5, 0.45, 0.3, 1.1, 'none')
-  tl.set(ball, { visible: false }, LAND + 0.6)
+  tl.set(ball, { visible: false }, LAND)
 
   const end = LAND + 0.55
   whipOut(ctx, tl, end - 0.22)
