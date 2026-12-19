@@ -320,7 +320,6 @@ export function buildBasquete(ctx: SceneCtx, a: BasketArt) {
   tl.to(rig, { tx: rim.x + 0.04, ty: rim.y - 1.05, tz: rim.z, duration: NET, ease: 'none' }, IN)
   tl.to(ball.spin, { x: -6, y: 0, z: 3, duration: 0.1 }, IN)
   tl.call(() => ctx.fx.pow('CHUÁ!', rim.x, rim.y + 0.3, rim.z), [], IN + 0.12)
-  tl.call(() => ctx.fx.speed(0.6, 0.8), [], IN + 0.12)
   tl.to(front.pos, { scale: 1.025, y: -0.1, duration: 0.12, ease: 'power2.out', yoyo: true, repeat: 1 }, IN + 0.06)
 
   // a bola sai da rede girando e cai bem no meio da tela, crescendo para a câmera;

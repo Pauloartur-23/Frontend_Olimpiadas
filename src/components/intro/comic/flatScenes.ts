@@ -202,7 +202,7 @@ export function buildVolei(ctx: SceneCtx, a: VoleiArt) {
   // a batida: a bola passa por cima da rede e cai na quadra do outro lado
   slowmo(ctx, tl, HIT - 0.05, 0.45, 0.15)
   tl.set(ball.spin, { x: -16, y: 0, z: 0 }, HIT)
-  impact(ctx, tl, HIT, { x: b.x(0.46), y: b.y(0.72) + 3.4, z: 0.3, text: 'PÁ!', squashDeg: 300, squash: 0.4 })
+  impact(ctx, tl, HIT, { x: b.x(0.53), y: b.y(0.72) + 3.4, z: 0.3, text: 'PÁ!', squashDeg: 300, squash: 0.4 })
   // passa por cima da faixa da rede e só então fica atrás dela; cai no fundo da quadra
   // do outro lado, longe da levantadora
   const OVER = HIT + 0.16
@@ -215,7 +215,7 @@ export function buildVolei(ctx: SceneCtx, a: VoleiArt) {
   tl.to(rig, { tx: b.x(0.5), ty: b.y(0.56) + 0.6, dist: narrow ? 10 : 8, yaw: 0, roll: 0, duration: 0.45, ease: 'power2.inOut' }, HIT + 0.06)
   tl.set(ball, { visible: false }, LAND)
 
-  const end = LAND + 0.55
+  const end = LAND + 0.3
   whipOut(ctx, tl, end - 0.22)
   tl.call(() => {
     stage.shadowOn = true

@@ -70,7 +70,6 @@ export function buildBike(ctx: SceneCtx, a: SportArt, opts: { whip?: boolean } =
   frameAt(tl, stage, P, shot + 0.45, 5)
   tl.to(P.pos, { y: 0, rot: 0, duration: 0.2 }, shot + 0.45)
   if (splash) tl.to(splash.pos, { opacity: 0, duration: 0.4 }, shot + 0.3)
-  tl.call(() => ctx.fx.speed(0.6, 0.6), [], shot + 0.05)
   const end = shot + 1.0
   // gira para o lado de dentro do ginásio
   whipOut(ctx, tl, end - 0.22, -1)

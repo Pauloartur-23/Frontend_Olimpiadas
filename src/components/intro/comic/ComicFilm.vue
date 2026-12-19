@@ -14,8 +14,6 @@ import { buildBasquete, buildHandebol, type BasketArt, type HandArt } from '@/co
 
 const root = ref<HTMLDivElement>()
 const canvas = ref<HTMLCanvasElement>()
-const lines = ref<HTMLCanvasElement>()
-const flashEl = ref<HTMLDivElement>()
 const caption = ref<{ n: string; sport: string; move: string } | null>(null)
 const pows = ref<{ id: number; text: string; x: number; y: number }[]>([])
 const emit = defineEmits<{ ready: []; done: []; progress: [value: number] }>()
@@ -23,7 +21,6 @@ const emit = defineEmits<{ ready: []; done: []; progress: [value: number] }>()
 let stage: ComicStage | null = null
 let tl: gsap.core.Timeline | null = null
 let ro: ResizeObserver | null = null
-const speed = { a: 0 }
 let powId = 0
 
 async function loadVolei(): Promise<VoleiArt> {
@@ -74,42 +71,7 @@ async function loadAssets() {
   }
 }
 
-function drawLines(time: number) {
-  const c = lines.value
-  if (!c) return
-  const g = c.getContext('2d')!
-  const w = (c.width = c.clientWidth)
-  const h = (c.height = c.clientHeight)
-  g.clearRect(0, 0, w, h)
-  if (speed.a < 0.01) return
-  const cx = w / 2
-  const cy = h / 2
-  const R = Math.hypot(w, h) / 2
-  g.strokeStyle = `rgba(255,255,255,${0.75 * speed.a})`
-  const n = 90
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2 + Math.sin(i * 12.9898 + Math.floor(time * 24)) * 0.05
-    const r0 = R * (0.42 + 0.3 * Math.abs(Math.sin(i * 78.233 + Math.floor(time * 24))))
-    g.lineWidth = 1 + (i % 3)
-    g.beginPath()
-    g.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0)
-    g.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R)
-    g.stroke()
-  }
-}
-
 const fx: ComicFx = {
-  flash(s) {
-    const el = flashEl.value
-    if (!el) return
-    // clarão leve, sem inverter a imagem (mais limpo e mais confortável para a vista)
-    gsap.timeline()
-      .to(el, { opacity: 0.32 * s, duration: 0.05 })
-      .to(el, { opacity: 0, duration: 0.4, ease: 'power2.out' })
-  },
-  speed(a, dur = 0.8) {
-    gsap.fromTo(speed, { a }, { a: 0, duration: dur, ease: 'power2.in' })
-  },
   caption(t) {
     caption.value = t
   },
@@ -135,7 +97,6 @@ function tick(time: number) {
   const dt = Math.min(0.05, last ? time - last : 0.016)
   last = time
   stage?.render(dt)
-  drawLines(time)
 }
 
 let done = false
@@ -203,7 +164,6 @@ onMounted(() => {
 onBeforeUnmount(() => {
   gsap.ticker.remove(tick)
   tl?.kill()
-  gsap.killTweensOf(speed)
   ro?.disconnect()
   stage?.dispose()
 })
@@ -212,8 +172,6 @@ onBeforeUnmount(() => {
 <template>
   <div ref="root" class="film">
     <canvas ref="canvas" class="gl" />
-    <canvas ref="lines" class="lines" />
-    <div ref="flashEl" class="flash" />
     <span v-for="p in pows" :key="p.id" class="pow" :style="{ left: `${p.x}px`, top: `${p.y}px` }">{{ p.text }}</span>
     <Transition name="cap">
       <div v-if="caption" class="caption">
@@ -228,9 +186,7 @@ onBeforeUnmount(() => {
 <style scoped>
 @layer components {
   .film { position: absolute; inset: 0; overflow: hidden; background: oklch(18% 0.03 262); color: var(--paper-50); }
-  .gl, .lines { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; }
-  .lines { pointer-events: none; mix-blend-mode: screen; }
-  .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+  .gl { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; }
   .pow {
     position: absolute;
     translate: -10% -130%;

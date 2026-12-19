@@ -9,10 +9,6 @@ import type { ComicStage, Sprite } from './ComicStage'
  */
 
 export interface ComicFx {
-  /** clarão / quadro de impacto (0 a 1) */
-  flash: (strength: number) => void
-  /** linhas de velocidade (0 a 1) */
-  speed: (amount: number, dur?: number) => void
   caption: (t: { n: string; sport: string; move: string } | null) => void
   pow: (text: string, x: number, y: number, z?: number) => void
   /** tira as onomatopeias da tela (troca de cena) */
