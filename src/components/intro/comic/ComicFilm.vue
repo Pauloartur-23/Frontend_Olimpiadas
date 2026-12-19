@@ -7,8 +7,8 @@ import { gsap } from 'gsap'
 import type { Texture } from 'three'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { ComicStage, loadTexture, sliceSheet } from '@/components/intro/comic/ComicStage'
-import { buildBike } from '@/components/intro/comic/bikeScene'
-import type { ComicFx, SceneCtx, SportArt } from '@/components/intro/comic/kit'
+import { buildBike, type BikeArt } from '@/components/intro/comic/bikeScene'
+import type { ComicFx, SceneCtx } from '@/components/intro/comic/kit'
 import { buildTenis, buildVolei, type TenisArt, type VoleiArt } from '@/components/intro/comic/flatScenes'
 import { buildBasquete, buildHandebol, type BasketArt, type HandArt } from '@/components/intro/comic/sportsScenes'
 
@@ -38,16 +38,17 @@ async function loadTenis(): Promise<TenisArt> {
 
 async function loadAssets() {
   try {
-    const [sheet, chute, bg] = await Promise.all([
+    const [sheet, chute, bg, ftRun] = await Promise.all([
       loadTexture('/intro/arte/bicicleta-poses.webp'),
       loadTexture('/intro/arte/bicicleta-chute.webp'),
       loadTexture('/intro/arte/futsal-fundo.webp'),
+      loadTexture('/intro/arte/futsal-corrida.webp'),
     ])
     const poses = sliceSheet(sheet, 3, 2, 6)
     poses[3] = chute
     // sem a mancha de tinta atrás do atleta: deixava a cena carregada
     const splash = undefined
-    const futsal: SportArt = { bg, poses, splash }
+    const futsal: BikeArt = { bg, poses, splash, run: sliceSheet(ftRun, 4, 2, 8) }
     const [volei, hbSheet, hbBg, tenis, bqSheet, bqBg, hoop, hoopFront, bqDrib, hbRun] = await Promise.all([
       loadVolei(),
       loadTexture('/intro/arte/handebol-v4-arremesso.webp'),

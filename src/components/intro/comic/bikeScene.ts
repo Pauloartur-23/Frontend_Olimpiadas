@@ -2,7 +2,14 @@ import { gsap } from 'gsap'
 import { skinIndex } from '../ballShader'
 import { arena, athlete, frameAt, glueBall, impact, slowmo, splashSprite, whipIn, whipOut, type SceneCtx, type SportArt } from './kit'
 
+import type { Texture } from 'three'
+
 export type { ComicFx } from './kit'
+
+export interface BikeArt extends SportArt {
+  /** corrida de 8 quadros até o salto (sem ela, a pose 0 desliza) */
+  run?: Texture[]
+}
 
 /**
  * Onde a bola encosta no pé na pose de contato, em frações do quadro
@@ -15,7 +22,7 @@ const JUMP_X = -0.6
 const LIFT = 0.55
 
 /** 01 · Futsal: bicicleta. Poses: correndo, saltando, tesoura, contato, caindo, no chão. */
-export function buildBike(ctx: SceneCtx, a: SportArt, opts: { whip?: boolean } = {}) {
+export function buildBike(ctx: SceneCtx, a: BikeArt, opts: { whip?: boolean } = {}) {
   const { stage, ox } = ctx
   const tl = gsap.timeline()
   const rig = stage.rig
@@ -36,6 +43,17 @@ export function buildBike(ctx: SceneCtx, a: SportArt, opts: { whip?: boolean } =
   tl.call(() => ctx.fx.caption({ n: '01', sport: 'Futsal', move: 'bicicleta' }), [], 0.3)
   frameAt(tl, stage, P, 0, 0)
   tl.to(P.pos, { x: 3.5 + JUMP_X, duration: 1.1, ease: 'power1.out' }, 0)
+  // corrida de verdade: um quadro a cada 0,1 s (a célula é mais alta que larga; os pés batem com os da pose do salto)
+  if (a.run) {
+    const RN = stage.addSprite(a.run, { w: 2.25, x: ox - 3.5, y: -0.06, z: 0, billboard: 0.85, anchor: 'bottom', renderOrder: 5 })
+    const RUN1 = 0.95
+    tl.set(RN.pos, { x: 0, y: 0, rot: 0, scale: 1, opacity: 1 }, 0)
+    tl.set(P.pos, { opacity: 0 }, 0)
+    for (let k = 0, t = 0; t < RUN1 - 0.01; k++, t += 0.1) frameAt(tl, stage, RN, t, k % 8)
+    tl.to(RN.pos, { x: 3.5 + JUMP_X, duration: 1.1, ease: 'power1.out' }, 0)
+    tl.set(RN.pos, { opacity: 0 }, RUN1)
+    tl.set(P.pos, { opacity: 1 }, RUN1)
+  }
   tl.to(rig, { yaw: -8, tx: ox - 0.2, dist: 8.2, roll: 0, duration: 1.6, ease: 'power2.inOut' }, 0.05)
   // bola vem alta, cruzada da direita
   tl.to(ball, { x: contact.x + 0.6, duration: 1.75, ease: 'none' }, 0)
