@@ -353,7 +353,22 @@ export class ComicStage {
     this.renderer.render(this.scene, this.camera)
   }
 
+  /** Sobe todas as texturas para a GPU e compila os shaders antes de tocar: sem travadas nos cortes. */
+  warm() {
+    for (const s of this.sprites) for (const f of s.frames) this.renderer.initTexture(f)
+    const hidden: { visible: boolean }[] = []
+    this.scene.traverse((o) => {
+      if (!o.visible) {
+        hidden.push(o)
+        o.visible = true
+      }
+    })
+    this.renderer.compile(this.scene, this.camera)
+    for (const o of hidden) o.visible = false
+  }
+
   dispose() {
+    for (const s of this.sprites) for (const f of s.frames) f.dispose()
     this.scene.traverse((o) => {
       const m = o as Mesh
       m.geometry?.dispose()

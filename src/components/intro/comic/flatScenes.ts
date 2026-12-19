@@ -174,14 +174,12 @@ export function buildVolei(ctx: SceneCtx, a: VoleiArt) {
   // atacante: corrida de trás, passadas, braços para trás, salto, batida
   const HIT = 2.05
   put(tl, b, spiker, 0, 0.25, 0.93)
+  // passadas a cada 0,11 s (antes 0,17: parecia travado)
+  const runSteps: number[][] = []
+  const CYCLE = [0, 8, 1, 8]
+  for (let k = 0, t = 0; t < 1.2; k++, t += 0.11) runSteps.push([t, CYCLE[k % 4]])
   ;[
-    [0, 0],
-    [0.17, 8],
-    [0.34, 1],
-    [0.51, 8],
-    [0.68, 0],
-    [0.85, 8],
-    [1.02, 1],
+    ...runSteps,
     [1.22, 2],
     [1.55, 3],
     [1.72, 4],
@@ -208,7 +206,7 @@ export function buildVolei(ctx: SceneCtx, a: VoleiArt) {
   // passa por cima da faixa da rede e só então fica atrás dela; cai no fundo da quadra
   // do outro lado, longe da levantadora
   const OVER = HIT + 0.16
-  tl.to(fb.p, { u: 0.47, f: NET_F - 0.003, h: 2.95, duration: OVER - HIT - 0.01, ease: 'none', onUpdate: fb.sync }, HIT + 0.01)
+  tl.to(fb.p, { u: 0.47, f: NET_F - 0.003, h: 3.3, duration: OVER - HIT - 0.01, ease: 'none', onUpdate: fb.sync }, HIT + 0.01)
   tl.call(() => { stage.ballOrder = 3.5 }, [], OVER)
   const LAND = OVER + 0.16
   tl.to(fb.p, { u: 0.49, f: 0.52, h: 0, duration: LAND - OVER, ease: 'power1.in', onUpdate: fb.sync }, OVER)
@@ -321,7 +319,7 @@ export function buildTenis(ctx: SceneCtx, a: TenisArt) {
   // a batida: passa raspando por cima da rede e quica do outro lado
   slowmo(ctx, tl, HIT - 0.04, 0.4, 0.15)
   tl.set(ball.spin, { x: -22, y: 3, z: 0 }, HIT)
-  impact(ctx, tl, HIT, { x: b.x(RAQ.u), y: b.y(PF) + RAQ.h * b.k(PF), z: 0.3, text: 'PLÁ!', squashDeg: 270, squash: 0.45 })
+  impact(ctx, tl, HIT, { x: b.x(RAQ.u), y: b.y(PF) + RAQ.h * b.k(PF), z: 0.3, text: 'PLÁ!', squashDeg: 270, squash: 0.15 })
   const OVER = HIT + 0.26
   // longe ela fica do tamanho de um ponto: cresce no voo para o quique ser visto
   tl.to(fb.p, { s: 2.6, duration: 0.3, ease: 'power1.out' }, HIT + 0.02)

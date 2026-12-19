@@ -202,7 +202,9 @@ export function buildBasquete(ctx: SceneCtx, a: BasketArt) {
   const D = stage.addSprite(a.dribble, { w: DW, x: X0, y: 0, z: 0, billboard: 0.9, anchor: 'bottom', renderOrder: 5 })
   tl.set(D.pos, { x: 0, y: 0, rot: 0, scale: 1, opacity: 1 }, 0)
   tl.set(P.pos, { opacity: 0 }, 0)
-  frameAt(tl, stage, D, 0, 0)
+  // esperando o passe: pés juntos e, perto da bola chegar, estica a mão
+  frameAt(tl, stage, D, 0, 3)
+  frameAt(tl, stage, D, 0.32, 0)
   const RB = 0.21
   const hand = (i: number) => ({ x: X0 + D.pos.x + (MAO[i].u - 0.5) * DW, y: MAO[i].v * DH - RB * 0.3 })
 
