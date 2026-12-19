@@ -3,11 +3,8 @@ import type { Texture } from 'three'
 import { skinIndex } from '../ballShader'
 import {
   arena,
-  athlete,
-  ATHLETE_W,
   bgPoint,
   frameAt,
-  glueBall,
   impact,
   runCycle,
   slowmo,
@@ -19,79 +16,9 @@ import {
 } from './kit'
 
 /*
- * Cenas do vôlei, handebol e tênis. Os pontos (u, v) são frações do quadro de 1024 px
- * de cada pose (0,0 = canto de baixo à esquerda), medidos na arte.
+ * Cenas do handebol e do basquete, num ginásio com piso 3D. Os atletas são folhas de
+ * 8 quadros; os pontos (u, v) são frações do quadro (u da esquerda, v de baixo).
  */
-
-const at = (x: number, lift: number, p: { u: number; v: number }) => ({ x: x + (p.u - 0.5) * ATHLETE_W, y: lift + p.v * ATHLETE_W })
-
-/** 02 · Vôlei: manchete e cortada. Poses: espera, manchete, corrida, salto, cortada, aterrissando. */
-export function buildVolei(ctx: SceneCtx, a: SportArt) {
-  const { stage, ox } = ctx
-  const tl = gsap.timeline()
-  const rig = stage.rig
-  const ball = stage.ball
-  const R = 0.2
-  const MANCHETE = { u: 0.725, v: 0.53 }
-  const CORTADA = { u: 0.86, v: 0.81 }
-  arena(stage, a.bg, ox, 0.69)
-  const splash = splashSprite(stage, a.splash, ox + 0.6, 2.6)
-  const X0 = ox - 1.5
-  const P = athlete(stage, a.poses, X0)
-
-  // ───── manchete ─────
-  whipIn(ctx, tl, 0, { tx: ox - 0.5, ty: 1.3, tz: 0, yaw: 18, pitch: 2, dist: 8.5, roll: 0, fov: 32 })
-  tl.set(P.pos, { x: 0, y: 0, rot: 0 }, 0)
-  frameAt(tl, stage, P, 0, 0)
-  tl.call(() => ctx.fx.caption({ n: '02', sport: 'Vôlei', move: 'manchete e cortada' }), [], 0.2)
-  const m = at(X0, 0, MANCHETE)
-  tl.set(ball, { x: ox + 3, y: 6.5, z: 0.1, r: R, visible: true, skinA: skinIndex('volei'), skinB: skinIndex('volei'), mix: 0, squash: 0 }, 0)
-  tl.set(ball.spin, { x: 2, y: 1, z: 0.5 }, 0)
-  tl.to(ball, { x: m.x + 0.05, duration: 0.75, ease: 'none' }, 0)
-  tl.to(ball, { y: m.y + R, duration: 0.75, ease: 'power2.in' }, 0)
-  frameAt(tl, stage, P, 0.5, 1)
-  tl.to(rig, { tx: m.x + 0.4, ty: 1.4, dist: 6.4, yaw: 8, duration: 0.7, ease: 'power2.inOut' }, 0.15)
-  const toque = 0.75
-  glueBall(tl, stage, P, MANCHETE.u, MANCHETE.v, toque, toque + 0.05, 0.06)
-  impact(ctx, tl, toque, { x: m.x, y: m.y, text: 'TOC!', squashDeg: 90, squash: 0.3, strength: 0.45, shake: 0.08 })
-  tl.to(ball.spin, { x: -3, y: 0.5, z: 0, duration: 0.05 }, toque)
-
-  // ───── a bola sobe; ela corre, salta e corta ─────
-  const X1 = ox - 0.2
-  const LIFT = 1.1
-  const c = at(X1, LIFT, CORTADA)
-  const hit = 2.25
-  tl.to(ball, { x: c.x + 0.1, duration: hit - toque - 0.05, ease: 'none' }, toque + 0.05)
-  tl.to(ball, { keyframes: [{ y: 6.4, duration: 0.7, ease: 'power2.out' }, { y: c.y + R, duration: hit - toque - 0.75, ease: 'power2.in' }] }, toque + 0.05)
-  frameAt(tl, stage, P, 1.05, 2)
-  tl.to(P.pos, { x: X1 - X0, duration: 0.6, ease: 'power1.in' }, 1.05)
-  tl.to(rig, { tx: ox + 0.2, ty: 2.6, pitch: -10, yaw: -12, dist: 7.5, duration: 0.8, ease: 'power2.inOut' }, 1.0)
-  frameAt(tl, stage, P, 1.6, 3)
-  tl.to(P.pos, { y: LIFT, duration: 0.5, ease: 'power2.out' }, 1.6)
-  if (splash) tl.fromTo(splash.pos, { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.6, ease: 'back.out(2)', immediateRender: false }, 1.7)
-  frameAt(tl, stage, P, 2.0, 4)
-  tl.to(rig, { tx: c.x - 0.3, ty: c.y - 0.6, yaw: 26, pitch: -12, dist: 5.4, roll: 5, fov: 34, duration: 0.4, ease: 'power3.inOut' }, 1.85)
-  glueBall(tl, stage, P, CORTADA.u, CORTADA.v, hit, hit + 0.1, 0.08)
-  slowmo(ctx, tl, hit - 0.05, 0.9, 0.12)
-  impact(ctx, tl, hit, { x: c.x, y: c.y, text: 'PÁ!', squashDeg: 300 })
-  tl.to(ball.spin, { x: 14, y: -3, z: 1, duration: 0.05 }, hit)
-  tl.to(rig, { yaw: -12, pitch: -4, roll: -3, dist: 5, duration: 0.5, ease: 'sine.inOut' }, hit + 0.02)
-
-  // ───── a bola explode no chão ─────
-  const shot = hit + 0.1
-  const chao = { x: ox + 4.2, z: 2.6 }
-  tl.to(ball, { x: chao.x, y: R, z: chao.z, duration: 0.22, ease: 'power2.in' }, shot)
-  tl.to(rig, { tx: ox + 2.4, ty: 1.2, tz: 1, yaw: 4, pitch: 4, roll: 0, dist: 9, fov: 38, duration: 0.45, ease: 'power3.out' }, shot)
-  impact(ctx, tl, shot + 0.22, { x: chao.x, y: R, z: chao.z, text: 'BUM!', squashDeg: 90, squash: 0.5, strength: 0.6, shake: 0.25 })
-  tl.to(ball, { x: chao.x + 3, y: 4.2, z: chao.z + 3, duration: 0.55, ease: 'power2.out' }, shot + 0.24)
-  frameAt(tl, stage, P, shot + 0.12, 5)
-  tl.to(P.pos, { y: 0, duration: 0.3, ease: 'power2.in' }, shot + 0.1)
-  if (splash) tl.to(splash.pos, { opacity: 0, duration: 0.4 }, shot + 0.3)
-  const end = shot + 1.05
-  whipOut(ctx, tl, end - 0.22)
-  tl.addLabel('fim', end)
-  return tl
-}
 
 /**
  * Ponto (u da esquerda, v de baixo) de um quadro de largura pw e altura ph, com o atleta
