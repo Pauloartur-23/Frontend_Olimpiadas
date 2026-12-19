@@ -150,6 +150,10 @@ export class ComicStage {
   /** anel de impacto (no plano da bola) */
   readonly ring: { mesh: Mesh; mat: MeshBasicMaterial; s: number; o: number }
   timeScale = 1
+  /** sombra da bola no chão (y = 0); as cenas de fundo chapado desligam */
+  shadowOn = true
+  /** quanto a tela em pé abre o ângulo (0 = nada; fundos chapados usam menos para não mostrar a borda) */
+  widen = 0.7
 
   private ballMesh: Mesh
   private ballMat: ShaderMaterial
@@ -266,7 +270,7 @@ export class ComicStage {
     this.camera.lookAt(r.tx + sx * 0.5, r.ty + sy * 0.5, r.tz)
     // tela em pé (celular): abre o ângulo para o atleta caber na largura
     const aspect = this.camera.aspect
-    const fov = aspect < 1.5 ? (2 * Math.atan(Math.tan((r.fov * Math.PI) / 360) * Math.pow(1.5 / aspect, 0.7)) * 180) / Math.PI : r.fov
+    const fov = aspect < 1.5 ? (2 * Math.atan(Math.tan((r.fov * Math.PI) / 360) * Math.pow(1.5 / aspect, this.widen)) * 180) / Math.PI : r.fov
     if (this.camera.fov !== fov) {
       this.camera.fov = fov
       this.camera.updateProjectionMatrix()
@@ -338,7 +342,7 @@ export class ComicStage {
     const sk = Math.max(0.25, 1 - lift / 3)
     this.shadow.position.set(b.x, 0.005, b.z)
     this.shadow.scale.set(b.r * 3 * sk, b.r * 3 * sk, 1)
-    ;(this.shadow.material as MeshBasicMaterial).opacity = b.visible ? sk : 0
+    ;(this.shadow.material as MeshBasicMaterial).opacity = b.visible && this.shadowOn ? sk : 0
 
     this.ring.mesh.position.set(b.x, b.y, b.z + 0.02)
     this.ring.mesh.quaternion.copy(this.camera.quaternion)

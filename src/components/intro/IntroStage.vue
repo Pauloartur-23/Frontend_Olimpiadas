@@ -356,11 +356,14 @@ function onFilmDone() {
   if (!playing.value) return
   filmOn.value = false
   ball.visible = true
-  ball.skinA = ball.skinB = skinIndex('futsal')
-  ball.mix = 0
+  // a bola de basquete que caiu da cesta continua no meio da tela, girando,
+  // e vira a bola de futsal do login no caminho para a lateral
+  ball.skinA = skinIndex('basquete')
+  ball.skinB = skinIndex('futsal')
   heroMode.value = 'center'
-  gsap.fromTo(exitFx, { scale: 6 }, { scale: 1, duration: 0.7, ease: 'power3.out' })
-  gsap.fromTo(ball.spin, { y: 16 }, { y: 1.1, duration: 1.4, ease: 'power3.out' })
+  gsap.fromTo(ball, { mix: 0 }, { mix: 1, duration: 0.9, ease: 'power2.inOut', delay: 0.25 })
+  gsap.fromTo(exitFx, { scale: 0.9 }, { scale: 1, duration: 0.5, ease: 'power2.out' })
+  gsap.fromTo(ball.spin, { y: 18 }, { y: 1.1, duration: 1.4, ease: 'power3.out' })
   gsap.delayedCall(0.55, () => {
     if (!playing.value) return
     heroMode.value = 'side'
