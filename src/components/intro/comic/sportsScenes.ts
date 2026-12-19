@@ -109,11 +109,13 @@ export function buildHandebol(ctx: SceneCtx, a: SportArt) {
   }, REL + 0.04)
   tl.to(rig, { yaw: 18, pitch: 0, roll: 0, dist: 6, fov: 40, duration: fly, ease: 'power1.in' }, REL + 0.04)
   impact(ctx, tl, REL + 0.04 + fly, { x: goal.x, y: goal.y, z: goal.z, text: 'GOL!', squashDeg: 0, squash: 0.4, strength: 0.6, shake: 0.2 })
-  tl.to(ball, { y: 0.45, duration: 0.5, ease: 'bounce.out' }, REL + 0.06 + fly)
+  // a bola fica na rede e escorrega um pouco; a câmera desce junto para ela não sair da tela
+  tl.to(ball, { y: goal.y - 0.9, duration: 0.45, ease: 'power2.in' }, REL + 0.08 + fly)
+  tl.to(rig, { ty: goal.y - 0.9, duration: 0.45, ease: 'power2.in' }, REL + 0.08 + fly)
   frameAt(tl, stage, P, REL + 0.3, 7)
   tl.to(P.pos, { y: 0, duration: 0.35, ease: 'power2.in' }, REL + 0.1)
   if (splash) tl.to(splash.pos, { opacity: 0, duration: 0.4 }, REL + 0.3)
-  const end = REL + fly + 0.9
+  const end = REL + fly + 0.5
   whipOut(ctx, tl, end - 0.22)
   tl.addLabel('fim', end)
   return tl

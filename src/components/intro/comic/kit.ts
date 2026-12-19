@@ -134,10 +134,10 @@ export function moveGlue(tl: gsap.core.Timeline, stage: ComicStage, u: number, v
 }
 
 /** Saída de cena: a câmera chicoteia para o lado com linhas de velocidade e um clarão. */
-export function whipOut(ctx: SceneCtx, tl: gsap.core.Timeline, at: number) {
+export function whipOut(ctx: SceneCtx, tl: gsap.core.Timeline, at: number, dir: 1 | -1 = 1) {
   const r = ctx.stage.rig
   tl.call(() => ctx.fx.speed(1, 0.5), [], at)
-  tl.to(r, { yaw: '+=38', roll: '+=8', duration: 0.22, ease: 'power3.in' }, at)
+  tl.to(r, { yaw: `+=${38 * dir}`, roll: `+=${8 * dir}`, duration: 0.22, ease: 'power3.in' }, at)
   tl.call(() => ctx.fx.flash(0.5), [], at + 0.2)
 }
 

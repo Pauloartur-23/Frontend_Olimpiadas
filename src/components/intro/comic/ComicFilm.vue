@@ -248,6 +248,9 @@ onBeforeUnmount(() => {
     80% { opacity: 1; }
     100% { opacity: 0; scale: 1.05; }
   }
+  /* contorno escuro: a legenda precisa ser lida em cima do piso laranja */
+  .caption { -webkit-text-stroke: 5px oklch(18% 0.03 262); paint-order: stroke fill; text-shadow: 0 3px 0 oklch(18% 0.03 262); }
+  .cap-move { -webkit-text-stroke: 3px oklch(18% 0.03 262); }
   .caption { position: absolute; inset-inline-start: var(--gutter); inset-block-end: var(--space-8); display: grid; grid-template-columns: auto 1fr; column-gap: var(--space-3); align-items: end; }
   .cap-n { grid-row: span 2; font: 900 clamp(2.2rem, 1.6rem + 2.4vw, 3.8rem) / 0.8 var(--font-display); color: var(--court-500); }
   .cap-sport { font: 900 clamp(1.5rem, 1.1rem + 1.8vw, 2.6rem) / 0.85 var(--font-display); text-transform: uppercase; }
