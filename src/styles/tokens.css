@@ -131,5 +131,7 @@
     --color-invert-bg: oklch(95% 0.012 85);
     --color-invert-text: oklch(18% 0.022 262);
     --color-success-soft: oklch(30% 0.06 155);
+    /* vermelho mais claro: legível sobre o fundo escuro */
+    --color-danger: oklch(72% 0.16 25);
   }
 }

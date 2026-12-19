@@ -318,6 +318,7 @@ function exit(ready: Promise<unknown> = Promise.resolve()): Promise<void> {
         clearTimeout(slow)
         const o = gsap.timeline({ onComplete: () => { exiting.value = false; resolve() } })
         o.to(fx, { loader: 0, duration: 0.2 }, 0)
+        o.call(() => { loaderText.value = '' }, [], 0)
         // a bola cresce inteira (sem clarear) e some num fade curto, revelando a página
         o.to(exitFx, { scale: 10, duration: 0.6, ease: 'power3.in' }, 0.05)
         if (canvas.value) o.to(canvas.value, { autoAlpha: 0, duration: 0.3 }, 0.45)
