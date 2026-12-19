@@ -41,13 +41,22 @@ function preload(to: string): Promise<unknown> {
   return Promise.all(loaders)
 }
 
-/** Chamado logo depois de entrar: a folha some, a bola gira no centro até a página estar pronta. */
+/**
+ * Chamado logo depois de entrar: a folha some e a bola gira no centro até a página estar pronta.
+ * Se a página não carregar, a folha volta e o erro sobe para a tela mostrar.
+ */
 async function leave(to = '/') {
   markIntroSeen()
   const ready = preload(to)
-  if (reduced) return
-  gsap.to(sheet.value!, { autoAlpha: 0, y: 24, duration: 0.3, ease: 'power2.in' })
-  await stage.value?.exit(ready)
+  if (reduced) return void (await ready)
+  // só some (sem descer): descer deixava a página mais alta e piscava a barra de rolagem
+  gsap.to(sheet.value!, { autoAlpha: 0, duration: 0.3, ease: 'power2.in' })
+  try {
+    await stage.value?.exit(ready)
+  } catch (e) {
+    gsap.to(sheet.value!, { autoAlpha: 1, duration: 0.4, ease: 'power2.out', delay: 0.3 })
+    throw e
+  }
 }
 
 defineExpose({ leave })

@@ -20,6 +20,9 @@ const password = ref('')
 const error = ref('')
 const loading = ref(false)
 
+// já entrou, mas a página não carregou (sem internet): entrar de novo tenta outra vez
+const PAGE_FAIL = 'Você entrou, mas a página não carregou. Confira a internet e tente de novo.'
+
 async function goNext() {
   await layout.value?.leave((route.query.next as string) || '/')
   router.replace((route.query.next as string) || '/')
@@ -32,7 +35,7 @@ async function submit() {
     await auth.login(email.value, password.value)
     await goNext()
   } catch (e) {
-    error.value = e instanceof ApiError ? e.message : 'Não foi possível entrar agora.'
+    error.value = e instanceof ApiError ? e.message : auth.isLogged ? PAGE_FAIL : 'Não foi possível entrar agora.'
   } finally {
     loading.value = false
   }
@@ -43,7 +46,7 @@ async function google(credential: string) {
     await auth.loginWithGoogle(credential)
     await goNext()
   } catch (e) {
-    toast.error(e instanceof ApiError ? e.message : 'O Google não confirmou a entrada.')
+    toast.error(e instanceof ApiError ? e.message : auth.isLogged ? PAGE_FAIL : 'O Google não confirmou a entrada.')
   }
 }
 </script>

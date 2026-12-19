@@ -21,6 +21,7 @@ const ringEl = ref<SVGGElement>()
 const loaderEl = ref<SVGGElement>()
 /** carregando depois do login: some os anéis e aparece o texto */
 const exiting = ref(false)
+const loaderText = ref('Carregando')
 const rimEl = ref<SVGGElement>()
 const netEl = ref<SVGGElement>()
 const sceneryEl = ref<SVGGElement>()
@@ -293,30 +294,44 @@ function skip() {
 }
 
 /**
- * Depois do login: a bola sai da lateral girando, para no centro como carregando
- * enquanto a próxima página carrega (no mínimo ~1,2 s, no máximo 6 s) e depois enche a tela.
+ * Depois do login: a bola sai da lateral girando e para no centro como carregando
+ * até a próxima página estar pronta (no mínimo ~1,2 s girando); depois enche a tela.
+ * Se a página não carregar, a bola volta para a lateral e a promessa falha.
  */
 function exit(ready: Promise<unknown> = Promise.resolve()): Promise<void> {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     idleLoop?.kill()
-    if (reduced) return resolve()
+    if (reduced) return void ready.then(() => resolve(), reject)
     // celular: espera a folha do login sumir antes de a bola passar por cima dela
     const d = window.matchMedia('(width >= 48rem) and (min-aspect-ratio: 21/20)').matches ? 0 : 0.25
+    loaderText.value = 'Carregando'
     const t = gsap.timeline()
     t.call(() => { heroMode.value = 'center' }, [], d)
     t.to(ball.spin, { x: 0.5, y: 12, z: 0.6, duration: 0.7, ease: 'power2.in' }, d)
     t.call(() => { exiting.value = true }, [], d + 0.4)
     t.to(fx, { loader: 1, duration: 0.35 }, d + 0.45)
     const minSpin = new Promise<void>((r) => void t.call(r, [], d + 1.7))
-    const cap = new Promise<void>((r) => setTimeout(r, 6000))
-    void Promise.race([Promise.all([minSpin, ready.catch(() => undefined)]), cap]).then(() => {
-      const o = gsap.timeline({ onComplete: resolve })
-      o.to(fx, { loader: 0, duration: 0.2 }, 0)
-      o.call(() => { exiting.value = false }, [], 0)
-      // a bola cresce inteira (sem clarear) e some num fade curto, revelando a página
-      o.to(exitFx, { scale: 10, duration: 0.6, ease: 'power3.in' }, 0.05)
-      if (canvas.value) o.to(canvas.value, { autoAlpha: 0, duration: 0.3 }, 0.45)
-    })
+    // demorando: só muda o texto, a bola continua girando
+    const slow = setTimeout(() => { loaderText.value = 'Ainda carregando' }, 6000)
+    Promise.all([minSpin, ready]).then(
+      () => {
+        clearTimeout(slow)
+        const o = gsap.timeline({ onComplete: () => { exiting.value = false; resolve() } })
+        o.to(fx, { loader: 0, duration: 0.2 }, 0)
+        // a bola cresce inteira (sem clarear) e some num fade curto, revelando a página
+        o.to(exitFx, { scale: 10, duration: 0.6, ease: 'power3.in' }, 0.05)
+        if (canvas.value) o.to(canvas.value, { autoAlpha: 0, duration: 0.3 }, 0.45)
+      },
+      (err) => {
+        clearTimeout(slow)
+        t.kill()
+        exiting.value = false
+        gsap.to(fx, { loader: 0, duration: 0.25 })
+        gsap.to(ball.spin, { x: 0, y: 1.1, z: 0, duration: 0.8, ease: 'power2.out' })
+        heroMode.value = 'side'
+        reject(err)
+      },
+    )
   })
 }
 
@@ -679,7 +694,7 @@ const netMesh = (() => {
           <circle r="124" class="loader-track" />
           <circle r="124" class="loader-arc" pathLength="100" />
         </g>
-        <text v-if="exiting" y="178" class="loader-text">Carregando</text>
+        <text v-if="exiting" y="178" class="loader-text">{{ loaderText }}</text>
       </g>
       <circle v-if="!useGL" ref="fallbackEl" class="fallback-ball" r="0" />
     </svg>
