@@ -10,7 +10,7 @@ import { ComicStage, loadTexture, sliceSheet } from '@/components/intro/comic/Co
 import { buildBike } from '@/components/intro/comic/bikeScene'
 import type { ComicFx, SceneCtx, SportArt } from '@/components/intro/comic/kit'
 import { buildTenis, buildVolei, type TenisArt, type VoleiArt } from '@/components/intro/comic/flatScenes'
-import { buildBasquete, buildHandebol, type BasketArt } from '@/components/intro/comic/sportsScenes'
+import { buildBasquete, buildHandebol, type BasketArt, type HandArt } from '@/components/intro/comic/sportsScenes'
 
 const root = ref<HTMLDivElement>()
 const canvas = ref<HTMLCanvasElement>()
@@ -49,7 +49,7 @@ async function loadAssets() {
     const poses = sliceSheet(sheet, 3, 2, 6)
     poses[3] = chute
     const futsal: SportArt = { bg, poses, splash }
-    const [volei, hbSheet, hbBg, tenis, bqSheet, bqBg, hoop, hoopFront] = await Promise.all([
+    const [volei, hbSheet, hbBg, tenis, bqSheet, bqBg, hoop, hoopFront, bqDrib, hbRun] = await Promise.all([
       loadVolei(),
       loadTexture('/intro/arte/handebol-v4-arremesso.webp'),
       loadTexture('/intro/arte/handebol-fundo.webp'),
@@ -58,13 +58,15 @@ async function loadAssets() {
       loadTexture('/intro/arte/basquete-fundo.webp'),
       loadTexture('/intro/arte/basquete-cesta.webp'),
       loadTexture('/intro/arte/basquete-aro-frente.webp'),
+      loadTexture('/intro/arte/basquete-v4-drible.webp'),
+      loadTexture('/intro/arte/handebol-v4-corrida.webp'),
     ])
     return {
       futsal,
       volei: volei as VoleiArt,
-      handebol: { bg: hbBg as Texture, poses: sliceSheet(hbSheet as Texture, 4, 2, 8), splash } satisfies SportArt,
+      handebol: { bg: hbBg as Texture, poses: sliceSheet(hbSheet as Texture, 4, 2, 8), run: sliceSheet(hbRun as Texture, 4, 2, 8), splash } satisfies HandArt,
       tenis: tenis as TenisArt,
-      basquete: { bg: bqBg as Texture, poses: sliceSheet(bqSheet as Texture, 4, 2, 8), hoop: hoop as Texture, hoopFront: hoopFront as Texture } satisfies BasketArt,
+      basquete: { bg: bqBg as Texture, poses: sliceSheet(bqSheet as Texture, 4, 2, 8), hoop: hoop as Texture, hoopFront: hoopFront as Texture, dribble: sliceSheet(bqDrib as Texture, 4, 2, 8) } satisfies BasketArt,
     }
   } catch {
     return null

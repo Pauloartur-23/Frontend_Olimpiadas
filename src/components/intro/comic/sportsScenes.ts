@@ -6,7 +6,6 @@ import {
   bgPoint,
   frameAt,
   impact,
-  runCycle,
   slowmo,
   splashSprite,
   whipIn,
@@ -35,7 +34,7 @@ function framePoint(x: number, lift: number, u: number, v: number, pw: number, p
  * do quadro 1 ao 6; a bola 3D aparece quando sai da mão.
  * Quadros: 1 parado, 2-3 corrida, 4 impulso, 5 armado no ar, 6 braço vindo, 7 soltou, 8 caindo.
  */
-export function buildHandebol(ctx: SceneCtx, a: SportArt) {
+export function buildHandebol(ctx: SceneCtx, a: HandArt) {
   const { stage, ox } = ctx
   const tl = gsap.timeline()
   const rig = stage.rig
@@ -60,11 +59,16 @@ export function buildHandebol(ctx: SceneCtx, a: SportArt) {
   tl.call(() => ctx.fx.caption({ n: '03', sport: 'Handebol', move: 'arremesso' }), [], 0)
   frameAt(tl, stage, P, 0, 0)
 
-  // corrida com a bola na mão
-  const RUN0 = 0.3
+  // corrida com a bola na mão: folha própria de 8 quadros (duas passadas); no impulso entra a do arremesso
+  const RW = 2.22
+  const RN = stage.addSprite(a.run, { w: RW, x: X0, y: 0, z: 0, billboard: 0.9, anchor: 'bottom', renderOrder: 5 })
   const RUN1 = 1.25
-  runCycle(tl, stage, P, RUN0, RUN1, 1, 2, 0.13)
-  tl.to(P.pos, { x: X1 - X0, duration: RUN1 - 0.1, ease: 'power1.in' }, 0.1)
+  tl.set(RN.pos, { x: 0, y: 0, rot: 0, scale: 1, opacity: 1 }, 0)
+  tl.set(P.pos, { opacity: 0 }, 0)
+  for (let k = 0, t = 0; t < RUN1 - 0.01; k++, t += 0.1) frameAt(tl, stage, RN, t, k % 8)
+  tl.to([P.pos, RN.pos], { x: X1 - X0, duration: RUN1 - 0.1, ease: 'power1.in' }, 0.1)
+  tl.set(RN.pos, { opacity: 0 }, RUN1)
+  tl.set(P.pos, { opacity: 1 }, RUN1)
   tl.to(rig, { tx: X1 + 0.6, ty: 1.6, yaw: -10, dist: 7.2, duration: 1.3, ease: 'power2.inOut' }, 0.1)
 
   // impulso, sobe armado e o braço vem por cima
@@ -122,7 +126,14 @@ export function buildHandebol(ctx: SceneCtx, a: SportArt) {
   return tl
 }
 
+export interface HandArt extends SportArt {
+  /** corrida com a bola na mão (8 quadros) */
+  run: Texture[]
+}
+
 export interface BasketArt extends SportArt {
+  /** drible sem a bola desenhada (8 quadros): a bola 3D quica */
+  dribble: Texture[]
   /** a cesta inteira (tabela, aro, rede e coluna) e só a frente do aro com a rede */
   hoop: Texture
   hoopFront: Texture
@@ -174,31 +185,89 @@ export function buildBasquete(ctx: SceneCtx, a: BasketArt) {
   tl.to(front.pos, { opacity: 1, duration: 0.2 }, 0.6)
   tl.call(() => ctx.fx.caption({ n: '05', sport: 'Basquete', move: 'drible e arremesso' }), [], 0)
   tl.call(() => { stage.ballOrder = 5.5 }, [], 0)
-  frameAt(tl, stage, P, 0, 7)
+  // drible: folha sem bola (a bola 3D quica de verdade); no arremesso volta a folha com a bola desenhada
+  const DW = 2.1
+  const DH = DW * (373 / 302)
+  // ponto logo abaixo da mão que dribla, em cada quadro (u da esquerda, v de baixo)
+  const MAO = [
+    { u: 0.884, v: 0.552 },
+    { u: 0.833, v: 0.352 },
+    { u: 0.769, v: 0.242 },
+    { u: 0.795, v: 0.503 },
+    { u: 0.884, v: 0.55 },
+    { u: 0.833, v: 0.336 },
+    { u: 0.769, v: 0.243 },
+    { u: 0.807, v: 0.52 },
+  ]
+  const D = stage.addSprite(a.dribble, { w: DW, x: X0, y: 0, z: 0, billboard: 0.9, anchor: 'bottom', renderOrder: 5 })
+  tl.set(D.pos, { x: 0, y: 0, rot: 0, scale: 1, opacity: 1 }, 0)
+  tl.set(P.pos, { opacity: 0 }, 0)
+  frameAt(tl, stage, D, 0, 0)
+  const RB = 0.21
+  const hand = (i: number) => ({ x: X0 + D.pos.x + (MAO[i].u - 0.5) * DW, y: MAO[i].v * DH - RB * 0.3 })
 
-  // o passe chega da esquerda até a mão; na hora em que pega, vale a bola desenhada
+  // o passe vem da frente dele (da direita, do lado da cesta) e chega na mão estendida
   const CATCH = 0.55
-  // o passe vem da frente dele (da direita, do lado da cesta)
-  tl.set(ball, { x: X0 + 5.5, y: 2.4, z: 0.6, r: R, visible: true, skinA: skinIndex('basquete'), skinB: skinIndex('basquete'), mix: 0, squash: 0 }, 0)
+  tl.set(ball, { x: X0 + 5.5, y: 2.4, z: 0.6, r: RB, visible: true, skinA: skinIndex('basquete'), skinB: skinIndex('basquete'), mix: 0, squash: 0, squashDeg: 90 }, 0)
   tl.set(ball.spin, { x: 0, y: 0, z: -9 }, 0)
-  const p1 = { x: X0 + (BOLA[0].u - 0.5) * PW, y: BOLA[0].v * PH }
-  tl.to(ball, { x: p1.x, z: 0.02, duration: CATCH, ease: 'none' }, 0)
-  // chega do tamanho da bola desenhada no quadro, para a troca não pular
-  tl.to(ball, { r: 0.22, duration: CATCH, ease: 'none' }, 0)
-  tl.to(ball, { keyframes: [{ y: 2.9, duration: CATCH * 0.45, ease: 'power1.out' }, { y: p1.y, duration: CATCH * 0.55, ease: 'power1.in' }] }, 0)
-  // pegou: no mesmo instante some a bola 3D e entra o quadro com a bola desenhada
-  frameAt(tl, stage, P, CATCH, 0)
-  tl.set(ball, { visible: false }, CATCH)
+  const h0 = { x: X0 + (MAO[0].u - 0.5) * DW, y: MAO[0].v * DH - RB * 0.3 }
+  tl.to(ball, { x: h0.x, z: 0.02, duration: CATCH, ease: 'none' }, 0)
+  tl.to(ball, { keyframes: [{ y: 2.9, duration: CATCH * 0.45, ease: 'power1.out' }, { y: h0.y, duration: CATCH * 0.55, ease: 'power1.in' }] }, 0)
 
-  // quica três vezes andando até o lugar do arremesso
-  const D0 = CATCH + 0.12
-  const DRIB = 0.17
-  for (let k = 0; k < 6; k++) frameAt(tl, stage, P, D0 + k * DRIB, k % 2 ? 0 : 1)
-  tl.to(P.pos, { x: XS - X0, duration: 6 * DRIB, ease: 'power1.inOut' }, D0)
+  // dois quiques andando até o lugar do arremesso: a mão empurra (1 a 3), a bola bate
+  // no chão entre o 3 e o 4 e volta para a mão no 4
+  const STEP = 0.13
+  const D0 = CATCH
+  const G = D0 + 8 * STEP
+  for (let k = 0; k < 8; k++) frameAt(tl, stage, D, D0 + k * STEP, k)
+  tl.to(D.pos, { x: XS - X0, duration: 8 * STEP, ease: 'none' }, D0)
   tl.to(rig, { tx: XS + 0.6, ty: 1.9, yaw: -8, dist: 6.2, duration: 1.4, ease: 'power2.inOut' }, 0.3)
+  // onde a bola desenhada está no quadro do arremesso em que ele junta a bola
+  const gather = () => ({ x: XS + (BOLA[2].u - 0.5) * PW, y: BOLA[2].v * PH })
+  const mix = (p: { x: number; y: number }, q: { x: number; y: number }, t: number) => ({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t })
+  const drib = { s: 0 }
+  tl.set(ball.spin, { x: -6, y: 0, z: 0 }, D0)
+  tl.fromTo(drib, { s: 0 }, {
+    s: 8,
+    duration: 8 * STEP,
+    ease: 'none',
+    immediateRender: false,
+    onUpdate: () => {
+      const c = Math.min(1, Math.floor(drib.s / 4))
+      const q = drib.s - c * 4
+      const i = c * 4
+      const next = (j: number) => (j < 8 ? hand(j) : gather())
+      let p: { x: number; y: number }
+      let sq = 0
+      if (q < 2) {
+        const f = Math.floor(q)
+        p = mix(hand(i + f), hand(i + f + 1), q - f)
+      } else if (q < 2.5) {
+        const t = (q - 2) / 0.5
+        const top = hand(i + 2)
+        const low = mix(top, hand(i + 3), 0.5)
+        p = { x: top.x + (low.x - top.x) * t, y: top.y + (RB - top.y) * t * t }
+      } else if (q < 3) {
+        const t = (q - 2.5) / 0.5
+        const low = mix(hand(i + 2), hand(i + 3), 0.5)
+        const up = hand(i + 3)
+        p = { x: low.x + (up.x - low.x) * t, y: RB + (up.y - RB) * (1 - (1 - t) * (1 - t)) }
+      } else {
+        p = mix(hand(i + 3), next(i + 4), q - 3)
+      }
+      // achata um pouco no chão
+      sq = Math.max(0, 1 - Math.abs(q - 2.5) / 0.12) * 0.25
+      ball.x = p.x
+      ball.y = p.y
+      ball.z = 0.02
+      ball.squash = sq
+    },
+  }, D0)
 
-  // junta, sobe e arremessa no alto do salto
-  const G = D0 + 6 * DRIB
+  // junta a bola: no mesmo instante a bola 3D some e entra o quadro com a bola desenhada
+  tl.set(P.pos, { x: XS - X0, opacity: 1 }, G)
+  tl.set(D.pos, { opacity: 0 }, G)
+  tl.set(ball, { visible: false, r: R, squash: 0 }, G)
   frameAt(tl, stage, P, G, 2)
   frameAt(tl, stage, P, G + 0.16, 3)
   const JUMP = G + 0.32
