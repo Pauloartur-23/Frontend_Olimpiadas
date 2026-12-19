@@ -1,5 +1,5 @@
 import { gsap } from 'gsap'
-import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, type Texture } from 'three'
+import { CanvasTexture, CircleGeometry, DoubleSide, Mesh, MeshBasicMaterial, MirroredRepeatWrapping, PlaneGeometry, SRGBColorSpace, type Texture } from 'three'
 import type { ComicStage, Sprite } from './ComicStage'
 
 /**
@@ -201,4 +201,80 @@ export function courtFloor(bg: Texture, bgW = BG_W) {
   floor.position.set(0, 0, BG_Z + FD / 2)
   floor.renderOrder = 0.5
   return floor
+}
+
+/** raio do ginásio redondo e o centro dele (a parede da frente continua em z = BG_Z) */
+const RING_R = 26
+const RING_CZ = BG_Z + RING_R
+
+/** Ponto da imagem do fundo (u da esquerda, f de cima) na parede redonda; inset = metros para dentro. */
+export function ringPoint(ox: number, bgH: number, floorV: number, u: number, f: number, inset = 0.5) {
+  const th = ((u - 0.5) * BG_W) / RING_R
+  const r = RING_R - inset
+  return { x: ox + Math.sin(th) * r, y: (floorV - f) * bgH, z: RING_CZ - Math.cos(th) * r }
+}
+
+/** Onde fica a torcida na imagem: pontos [u, topo, base] da esquerda para a direita (frações, f de cima). */
+export type CrowdArea = [[number, number, number], [number, number, number], [number, number, number]]
+
+/**
+ * Ginásio em volta da quadra: a mesma ilustração numa parede curva (espelhada nos lados), para a
+ * câmera poder girar sem mostrar a borda. A torcida balança em 10 quadros por segundo, como
+ * desenho animado; crowd diz onde ela está, para a grade e o gol ficarem parados.
+ */
+export function ringArena(stage: ComicStage, bg: Texture, ox: number, floorV: number, crowd: CrowdArea) {
+  const img = bg.image as { width: number; height: number }
+  const bgH = BG_W * (img.height / img.width)
+  const tex = bg.clone()
+  tex.wrapS = MirroredRepeatWrapping
+  tex.needsUpdate = true
+  const geo = new PlaneGeometry(BG_W * 2, bgH, 96, 1)
+  const p = geo.attributes.position
+  const uv = geo.attributes.uv
+  for (let i = 0; i < p.count; i++) {
+    const th = p.getX(i) / RING_R
+    uv.setX(i, uv.getX(i) * 2 - 0.5)
+    p.setXYZ(i, Math.sin(th) * RING_R, p.getY(i), RING_CZ - Math.cos(th) * RING_R)
+  }
+  const time = { value: 0 }
+  const v3 = (q: number[]) => `vec3(${q.map((n) => n.toFixed(3)).join(', ')})`
+  const mat = new MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: DoubleSide })
+  mat.onBeforeCompile = (s) => {
+    s.uniforms.uTime = time
+    s.fragmentShader = s.fragmentShader
+      .replace('void main() {', 'uniform float uTime;\nvoid main() {')
+      .replace(
+        '#include <map_fragment>',
+        `vec2 cuv = vMapUv;
+        // u dentro da imagem (a parede repete espelhada)
+        float u = 1.0 - abs(mod(cuv.x, 2.0) - 1.0);
+        float f = 1.0 - cuv.y;
+        vec3 a = ${v3(crowd[0])}, b = ${v3(crowd[1])}, c = ${v3(crowd[2])};
+        vec3 m = u < b.x ? mix(a, b, (u - a.x) / (b.x - a.x)) : mix(b, c, (u - b.x) / (c.x - b.x));
+        float band = smoothstep(a.x, a.x + 0.02, u) * smoothstep(m.y, m.y + 0.03, f) * (1.0 - smoothstep(m.z - 0.03, m.z, f));
+        cuv.y += band * 0.0032 * sin(uTime * 9.0 + sin(cuv.x * 95.0) * 2.4 + sin(cuv.y * 70.0) * 2.0);
+        cuv.x += band * 0.0012 * sin(uTime * 5.0 + cuv.x * 130.0 + cuv.y * 90.0);
+        diffuseColor *= texture2D(map, cuv);`,
+      )
+  }
+  const wall = new Mesh(geo, mat)
+  wall.position.set(ox, (floorV - 0.5) * bgH, 0)
+  wall.frustumCulled = false
+  wall.onBeforeRender = () => void (time.value = Math.floor(performance.now() / 100) / 10)
+  stage.scene.add(wall)
+  stage.renderer.initTexture(tex)
+
+  const flat = courtFloor(bg)
+  const disc = new CircleGeometry(RING_R, 64)
+  const dp = disc.attributes.position
+  const duv = disc.attributes.uv
+  const FW = 140
+  const FD = 44
+  // a mesma textura do piso reto, só recortada em círculo (y do disco aponta para o fundo)
+  for (let i = 0; i < dp.count; i++) duv.setXY(i, dp.getX(i) / FW + 0.5, 0.5 + (dp.getY(i) - RING_CZ + (BG_Z + FD / 2)) / FD)
+  flat.geometry.dispose()
+  flat.geometry = disc as unknown as PlaneGeometry
+  flat.position.set(ox, 0, RING_CZ)
+  stage.scene.add(flat)
+  return { bgH }
 }

@@ -1,95 +1,148 @@
 import { gsap } from 'gsap'
-import { skinIndex } from '../ballShader'
-import { arena, athlete, frameAt, glueBall, impact, slowmo, splashSprite, whipIn, whipOut, type SceneCtx, type SportArt } from './kit'
-
 import type { Texture } from 'three'
+import { skinIndex } from '../ballShader'
+import { impact, ringArena, ringPoint, whipIn, whipOut, type SceneCtx } from './kit'
 
 export type { ComicFx } from './kit'
 
-export interface BikeArt extends SportArt {
-  /** corrida de 8 quadros até o salto (sem ela, a pose 0 desliza) */
-  run?: Texture[]
+export interface BikeArt {
+  bg: Texture
+  /** corrida: 8 quadros */
+  run: Texture[]
+  /** o lance: 12 quadros, do freio até sentar no chão */
+  kick: Texture[]
+  /** o chute congelado, visto com a câmera dando a volta: 8 quadros */
+  orbit: Texture[]
 }
 
-/**
- * Onde a bola encosta no pé na pose de contato, em frações do quadro
- * (0,0 = canto de baixo à esquerda).
- */
-export const BIKE_CONTACT = { u: 0.826, v: 0.715 }
-const BALL_R = 0.17
-/** onde o atleta para e quanto ele sobe no salto */
+/** altura do quadril e ponta do pé de cada quadro, em frações da célula (0,0 = canto de baixo à esquerda) */
+interface PoseInfo {
+  hip: number
+  foot: { u: number; v: number }
+  /** pés (ou mãos) no chão: a base do quadro fica em y = 0 */
+  ground?: boolean
+}
+const KICK: PoseInfo[] = [
+  { hip: 0.377, foot: { u: 0.619, v: 0.835 }, ground: true },
+  { hip: 0.326, foot: { u: 0.624, v: 0.775 }, ground: true },
+  { hip: 0.426, foot: { u: 0.403, v: 0.842 }, ground: true },
+  { hip: 0.404, foot: { u: 0.238, v: 0.781 } },
+  { hip: 0.4, foot: { u: 0.224, v: 0.766 } },
+  { hip: 0.4, foot: { u: 0.212, v: 0.734 } },
+  { hip: 0.4, foot: { u: 0.764, v: 0.777 } },
+  { hip: 0.4, foot: { u: 0.631, v: 0.915 } },
+  { hip: 0.4, foot: { u: 0.443, v: 0.875 } },
+  { hip: 0.268, foot: { u: 0.27, v: 0.607 }, ground: true },
+  { hip: 0.165, foot: { u: 0.29, v: 0.565 }, ground: true },
+  { hip: 0.141, foot: { u: 0.375, v: 0.589 }, ground: true },
+]
+const ORBIT: PoseInfo[] = [
+  { hip: 0.4, foot: { u: 0.646, v: 0.913 } },
+  { hip: 0.4, foot: { u: 0.644, v: 0.906 } },
+  { hip: 0.4, foot: { u: 0.666, v: 0.917 } },
+  { hip: 0.4, foot: { u: 0.695, v: 0.917 } },
+  { hip: 0.4, foot: { u: 0.664, v: 0.904 } },
+  { hip: 0.4, foot: { u: 0.638, v: 0.935 } },
+  { hip: 0.4, foot: { u: 0.705, v: 0.908 } },
+  { hip: 0.4, foot: { u: 0.74, v: 0.884 } },
+]
+const W = 2.55
+const RUN_W = 2.25
+const BALL_R = 0.19
+const FLOOR_V = 0.82
+/** onde ele salta */
 const JUMP_X = -0.6
-const LIFT = 0.55
 
-/** 01 · Futsal: bicicleta. Poses: correndo, saltando, tesoura, contato, caindo, no chão. */
+/**
+ * 01 · Futsal: bicicleta. Corre, freia, salta de costas e chuta; no contato o tempo para e a câmera
+ * dá a volta nele (o desenho muda de ângulo junto), mostrando o gol; a bola entra e ele cai.
+ * O congelamento está na própria linha do tempo (sem slowmo) e billboard 1 porque os desenhos já trazem o ângulo.
+ */
 export function buildBike(ctx: SceneCtx, a: BikeArt, opts: { whip?: boolean } = {}) {
   const { stage, ox } = ctx
   const tl = gsap.timeline()
   const rig = stage.rig
   const ball = stage.ball
+  const narrow = stage.camera.aspect < 1
 
-  arena(stage, a.bg, ox, 0.82)
-  const splash = splashSprite(stage, a.splash, ox + 0.2)
-  const P = athlete(stage, a.poses, ox - 3.5)
-  const contact = { x: ox + JUMP_X + (BIKE_CONTACT.u - 0.5) * 2.8, y: BIKE_CONTACT.v * 2.8 + LIFT }
+  const { bgH } = ringArena(stage, a.bg, ox, FLOOR_V, [[0.2, 0.57, 0.715], [0.455, 0.6, 0.715], [1, 0.25, 0.51]])
+  const goal = ringPoint(ox, bgH, FLOOR_V, 0.1, 0.7, 1.5)
+  const RN = stage.addSprite(a.run, { w: RUN_W, x: ox, y: -0.06, z: 0, billboard: 1, anchor: 'bottom', renderOrder: 5 })
+  const P = stage.addSprite([...a.kick, ...a.orbit], { w: W, x: ox, y: 0, z: 0, billboard: 1, anchor: 'bottom', renderOrder: 5 })
 
-  // ───── abertura do lance: câmera baixa, de lado, girando devagar ─────
-  const cam0 = { tx: ox - 1.2, ty: 1.3, tz: 0, yaw: -28, pitch: 3, dist: 10.5, roll: -2, fov: 30 }
+  const RUN = 0.8
+  const HIT = 1.52
+  const X0 = -6.4
+
+  // ───── corrida: a câmera corre ao lado dele e o ginásio passa atrás ─────
+  const cam0 = { tx: ox + X0 + 0.9, ty: 1.45, tz: 0, yaw: 8, pitch: 2, dist: 7.2, roll: -2, fov: 32 }
   if (opts.whip) whipIn(ctx, tl, 0, cam0)
   else tl.set(rig, cam0, 0)
-  tl.set(ball, { x: ox + 4.5, y: 4.2, z: 0.25, r: BALL_R, visible: true, skinA: skinIndex('futsal'), skinB: skinIndex('futsal'), mix: 0, squash: 0 }, 0)
-  tl.set(ball.spin, { x: 0.4, y: 5, z: 0.3 }, 0)
-  tl.set(P.pos, { x: 0, y: 0, rot: 0 }, 0)
   tl.call(() => ctx.fx.caption({ n: '01', sport: 'Futsal', move: 'bicicleta' }), [], 0.3)
-  frameAt(tl, stage, P, 0, 0)
-  tl.to(P.pos, { x: 3.5 + JUMP_X, duration: 1.1, ease: 'power1.out' }, 0)
-  // corrida de verdade: um quadro a cada 0,1 s (a célula é mais alta que larga; os pés batem com os da pose do salto)
-  if (a.run) {
-    const RN = stage.addSprite(a.run, { w: 2.25, x: ox - 3.5, y: -0.06, z: 0, billboard: 0.85, anchor: 'bottom', renderOrder: 5 })
-    const RUN1 = 0.95
-    tl.set(RN.pos, { x: 0, y: 0, rot: 0, scale: 1, opacity: 1 }, 0)
-    tl.set(P.pos, { opacity: 0 }, 0)
-    for (let k = 0, t = 0; t < RUN1 - 0.01; k++, t += 0.1) frameAt(tl, stage, RN, t, k % 8)
-    tl.to(RN.pos, { x: 3.5 + JUMP_X, duration: 1.1, ease: 'power1.out' }, 0)
-    tl.set(RN.pos, { opacity: 0 }, RUN1)
-    tl.set(P.pos, { opacity: 1 }, RUN1)
-  }
-  tl.to(rig, { yaw: -8, tx: ox - 0.2, dist: 8.2, roll: 0, duration: 1.6, ease: 'power2.inOut' }, 0.05)
-  // bola vem alta, cruzada da direita
-  tl.to(ball, { x: contact.x + 0.6, duration: 1.75, ease: 'none' }, 0)
-  tl.to(ball, { keyframes: [{ y: 5.2, duration: 0.6, ease: 'power1.out' }, { y: contact.y + 0.15, duration: 1.15, ease: 'power1.in' }] }, 0)
+  tl.set(RN.pos, { x: X0, opacity: 1 }, 0)
+  tl.set(P.pos, { opacity: 0 }, 0)
+  tl.to(RN.pos, { x: JUMP_X - 0.7, duration: RUN, ease: 'none' }, 0)
+  for (let k = 0; k < 8; k++) tl.call(() => stage.setFrame(RN, k), [], k * 0.1)
+  tl.to(rig, { tx: ox + JUMP_X + 0.2, yaw: -12, dist: 6.6, roll: 0, duration: RUN + 0.15, ease: 'sine.inOut' }, 0)
 
-  // ───── salto de costas ─────
-  frameAt(tl, stage, P, 0.95, 1)
-  tl.to(P.pos, { y: 0.15, rot: 4, duration: 0.25, ease: 'power2.out' }, 0.95)
-  if (splash) tl.fromTo(splash.pos, { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.6, ease: 'back.out(2)', immediateRender: false }, 1.1)
+  // ───── freia, agacha, salta: um desenho a cada 0,1 s e o quadril numa curva só ─────
+  tl.set(RN.pos, { opacity: 0 }, RUN)
+  tl.set(P.pos, { x: JUMP_X - 0.6, opacity: 1 }, RUN)
+  tl.to(P.pos, { x: JUMP_X, duration: 0.45, ease: 'power2.out' }, RUN)
+  const hip = { y: 1.35 }
+  let pose = KICK[0]
+  const place = () => void (P.pos.y = pose.ground ? 0 : hip.y - pose.hip * W)
+  const show = (i: number, at: number) =>
+    tl.call(
+      () => {
+        pose = i < 12 ? KICK[i] : ORBIT[i - 12]
+        stage.setFrame(P, i)
+        place()
+      },
+      [],
+      at,
+    )
+  ;[0, 0.1, 0.22, 0.3, 0.4, 0.5, 0.6].forEach((t, i) => show(i, RUN + t))
+  tl.fromTo(hip, { y: 1.3 }, { y: 2.0, duration: HIT - RUN - 0.3, ease: 'power2.out', immediateRender: false, onUpdate: place }, RUN + 0.3)
+  tl.to(rig, { ty: 2.3, dist: 6.2, yaw: -4, pitch: -3, duration: HIT - RUN - 0.15, ease: 'power2.inOut' }, RUN + 0.15)
 
-  // ───── no ar, tesoura: a câmera gira por baixo e aproxima ─────
-  frameAt(tl, stage, P, 1.25, 2)
-  tl.to(P.pos, { y: LIFT, rot: 0, duration: 0.45, ease: 'power2.out' }, 1.2)
-  tl.to(rig, { yaw: 22, pitch: -6, dist: 5.8, tx: contact.x - 0.2, ty: contact.y - 0.5, roll: 6, fov: 34, duration: 0.6, ease: 'power3.inOut' }, 1.15)
+  // ───── a bola vem cruzada, do alto, direto para o pé ─────
+  const f0 = ORBIT[0].foot
+  const contact = { x: ox + JUMP_X + (f0.u - 0.5) * W, y: 2.0 + (f0.v - ORBIT[0].hip) * W + BALL_R * 0.9 }
+  tl.set(ball, { x: ox + 5.5, y: 4.4, z: 1.2, r: BALL_R, visible: true, skinA: skinIndex('futsal'), skinB: skinIndex('futsal'), mix: 0, squash: 0 }, 0)
+  tl.set(ball.spin, { x: 0.4, y: 5, z: 3 }, 0)
+  tl.to(ball, { x: contact.x, z: 0.05, duration: HIT - 0.3, ease: 'none' }, 0.3)
+  tl.to(ball, { keyframes: [{ y: 5.3, duration: 0.5, ease: 'power1.out' }, { y: contact.y, duration: HIT - 0.8, ease: 'power1.in' }] }, 0.3)
 
-  // ───── contato: a bola gruda no peito do pé, quadro de impacto, câmera lenta ─────
-  const hit = 1.75
-  frameAt(tl, stage, P, hit - 0.08, 3)
-  glueBall(tl, stage, P, BIKE_CONTACT.u, BIKE_CONTACT.v, hit, hit + 0.12)
-  slowmo(ctx, tl, hit - 0.05, 1.0, 0.12)
-  impact(ctx, tl, hit, { x: contact.x, y: contact.y, text: 'TUM!', squashDeg: 200 })
-  tl.to(ball.spin, { x: -6, y: 18, z: 2, duration: 0.05 }, hit)
-  // bullet time: a câmera dá a volta enquanto o tempo quase para
-  tl.to(rig, { yaw: -18, pitch: 8, roll: -4, dist: 5.2, duration: 0.5, ease: 'sine.inOut' }, hit + 0.02)
+  // ───── contato: o tempo para, a câmera dá a volta e o desenho gira com ela ─────
+  const SPIN = 1.0
+  const STEP = SPIN / 8
+  for (let i = 0; i < 8; i++) show(12 + i, HIT + i * STEP)
+  tl.set(stage.glue, { sprite: P, ...f0, w: 1 }, HIT)
+  for (let i = 1; i < 8; i++) tl.set(stage.glue, { ...ORBIT[i].foot }, HIT + i * STEP)
+  impact(ctx, tl, HIT, { x: contact.x + 0.9, y: contact.y - 0.1, text: 'TUM!', squashDeg: 200, shake: 0.12 })
+  tl.call(() => void (stage.timeScale = 0.15), [], HIT)
+  tl.to(hip, { y: 2.1, duration: SPIN, ease: 'none', onUpdate: place }, HIT)
+  tl.to(rig, { yaw: 56, pitch: -7, dist: 5.9, ty: 2.4, roll: 4, duration: SPIN * 0.62, ease: 'sine.inOut' }, HIT)
+  tl.to(rig, { yaw: 30, pitch: -8, roll: 0, duration: SPIN * 0.38, ease: 'sine.in' }, HIT + SPIN * 0.62)
 
-  // ───── a bola dispara para o gol, a câmera chicoteia atrás ─────
-  const shot = hit + 0.12
-  tl.to(ball, { x: ox - 9, y: 2.6, z: -2, duration: 0.55, ease: 'power2.in' }, shot)
-  tl.to(rig, { tx: ox - 3, ty: 2, yaw: 14, dist: 8.5, roll: 0, fov: 40, duration: 0.6, ease: 'power3.in' }, shot + 0.05)
-  frameAt(tl, stage, P, shot + 0.1, 4)
-  tl.to(P.pos, { y: 0.1, rot: -6, duration: 0.35, ease: 'power2.in' }, shot + 0.1)
-  frameAt(tl, stage, P, shot + 0.45, 5)
-  tl.to(P.pos, { y: 0, rot: 0, duration: 0.2 }, shot + 0.45)
-  if (splash) tl.to(splash.pos, { opacity: 0, duration: 0.4 }, shot + 0.3)
-  const end = shot + 1.0
-  // gira para o lado de dentro do ginásio
+  // ───── solta: a bola entra no gol e ele cai ─────
+  const SHOT = HIT + SPIN
+  tl.set(stage.glue, { w: 0 }, SHOT)
+  tl.call(() => void (stage.timeScale = 1), [], SHOT)
+  tl.set(ball.spin, { x: -14, y: 6, z: 8 }, SHOT)
+  const FLY = 0.6
+  tl.to(ball, { x: goal.x, z: goal.z, duration: FLY, ease: 'none' }, SHOT)
+  tl.to(ball, { y: goal.y, duration: FLY, ease: 'sine.in' }, SHOT)
+  // longe ela sumiria: cresce um pouco no caminho
+  tl.to(ball, { r: 0.42, duration: FLY, ease: 'power1.in' }, SHOT)
+  ;[8, 9, 10, 11].forEach((i, k) => show(i, SHOT + [0, 0.2, 0.32, 0.44][k]))
+  tl.to(hip, { y: 1.2, duration: 0.2, ease: 'power2.in', onUpdate: place }, SHOT)
+  tl.to(rig, { tx: ox - (narrow ? 12 : 9), ty: 2.4, yaw: 38, pitch: 1, dist: 12, fov: 36, duration: FLY + 0.1, ease: 'power2.inOut' }, SHOT)
+  impact(ctx, tl, SHOT + FLY, { x: goal.x, y: goal.y, z: goal.z, text: 'GOL!', squashDeg: 180, squash: 0.4, shake: 0.2 })
+  tl.to(ball, { y: 0.5, duration: 0.4, ease: 'bounce.out' }, SHOT + FLY + 0.06)
+
+  const end = SHOT + FLY + 0.65
   whipOut(ctx, tl, end - 0.22, -1)
   tl.addLabel('fim', end)
   return tl

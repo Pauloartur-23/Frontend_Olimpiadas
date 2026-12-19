@@ -38,17 +38,13 @@ async function loadTenis(): Promise<TenisArt> {
 
 async function loadAssets() {
   try {
-    const [sheet, chute, bg, ftRun] = await Promise.all([
-      loadTexture('/intro/arte/bicicleta-poses.webp'),
-      loadTexture('/intro/arte/bicicleta-chute.webp'),
+    const [bg, ftRun, kick, orbit] = await Promise.all([
       loadTexture('/intro/arte/futsal-fundo.webp'),
       loadTexture('/intro/arte/futsal-corrida.webp'),
+      loadTexture('/intro/arte/futsal-bicicleta.webp'),
+      loadTexture('/intro/arte/futsal-bicicleta-giro.webp'),
     ])
-    const poses = sliceSheet(sheet, 3, 2, 6)
-    poses[3] = chute
-    // sem a mancha de tinta atrás do atleta: deixava a cena carregada
-    const splash = undefined
-    const futsal: BikeArt = { bg, poses, splash, run: sliceSheet(ftRun, 4, 2, 8) }
+    const futsal: BikeArt = { bg, run: sliceSheet(ftRun, 4, 2, 8), kick: sliceSheet(kick, 4, 3, 12), orbit: sliceSheet(orbit, 4, 2, 8) }
     const [volei, hbSheet, hbBg, tenis, bqSheet, bqBg, hoop, hoopFront, bqDrib, hbRun] = await Promise.all([
       loadVolei(),
       loadTexture('/intro/arte/handebol-v4-arremesso.webp'),
@@ -64,7 +60,7 @@ async function loadAssets() {
     return {
       futsal,
       volei: volei as VoleiArt,
-      handebol: { bg: hbBg as Texture, poses: sliceSheet(hbSheet as Texture, 4, 2, 8), run: sliceSheet(hbRun as Texture, 4, 2, 8), splash } satisfies HandArt,
+      handebol: { bg: hbBg as Texture, poses: sliceSheet(hbSheet as Texture, 4, 2, 8), run: sliceSheet(hbRun as Texture, 4, 2, 8) } satisfies HandArt,
       tenis: tenis as TenisArt,
       basquete: { bg: bqBg as Texture, poses: sliceSheet(bqSheet as Texture, 4, 2, 8), hoop: hoop as Texture, hoopFront: hoopFront as Texture, dribble: sliceSheet(bqDrib as Texture, 4, 2, 8) } satisfies BasketArt,
     }
