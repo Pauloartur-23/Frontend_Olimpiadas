@@ -245,10 +245,13 @@ function startIdle() {
     ball.skinB = target
     ball.mix = 0
     const t = gsap.timeline({ onComplete: () => void (idleLoop = gsap.delayedCall(2.8, next) as unknown as gsap.core.Tween) })
-    t.to(ball, { mix: 1, duration: reduced ? 0.6 : 0.4, ease: 'power2.inOut' })
-    if (!reduced) {
-      t.fromTo(ball, { flash: 0.5 }, { flash: 0, duration: 0.5, ease: 'power2.out' }, 0)
+    if (reduced) t.to(ball, { mix: 1, duration: 0.6, ease: 'power2.inOut' })
+    else {
+      // troca rápida no meio de um giro forte, com a bola encolhendo um pouco:
+      // sem clarão e sem passar muito tempo na mistura das duas cores
       t.fromTo(ball.spin, { y: 9 }, { y: 1.1, duration: 1.4, ease: 'power3.out' }, 0)
+      t.to(exitFx, { scale: 0.93, duration: 0.18, ease: 'power2.in', yoyo: true, repeat: 1 }, 0)
+      t.to(ball, { mix: 1, duration: 0.16, ease: 'none' }, 0.1)
     }
     t.call(() => {
       ball.skinA = target
@@ -371,7 +374,6 @@ function maybeStartFilm() {
   t.to(fx, { loader: 0, duration: 0.3 }, 0)
   t.to(ball.spin, { y: 20, duration: 0.4, ease: 'power2.in' }, 0)
   t.to(exitFx, { scale: 9, duration: 0.5, ease: 'power3.in' }, 0.05)
-  t.to(ball, { flash: 0.7, duration: 0.35 }, 0.15)
   t.call(() => {
     filmOn.value = true
     film.value?.start()
@@ -391,7 +393,7 @@ function onFilmDone() {
   ball.skinA = skinIndex('basquete')
   ball.skinB = skinIndex('futsal')
   heroMode.value = 'center'
-  gsap.fromTo(ball, { mix: 0 }, { mix: 1, duration: 0.9, ease: 'power2.inOut', delay: 0.25 })
+  gsap.fromTo(ball, { mix: 0 }, { mix: 1, duration: 0.3, ease: 'power1.inOut', delay: 0.35 })
   gsap.fromTo(exitFx, { scale: 0.9 }, { scale: 1, duration: 0.5, ease: 'power2.out' })
   gsap.fromTo(ball.spin, { y: 18 }, { y: 1.1, duration: 1.4, ease: 'power3.out' })
   gsap.delayedCall(0.55, () => {

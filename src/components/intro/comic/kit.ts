@@ -112,16 +112,13 @@ export interface ImpactOpts {
 export function impact(ctx: SceneCtx, tl: gsap.core.Timeline, at: number, o: ImpactOpts) {
   const { stage, fx } = ctx
   const ball = stage.ball
-  // um clarão leve e uma palavra por esporte; os lances secundários ficam quietos
+  // só uma palavra por esporte (sem clarão, anel ou linhas); os lances secundários ficam quietos
   if (!o.quiet) {
-    tl.call(() => fx.flash(o.strength ?? 1), [], at)
     tl.call(() => fx.pow(o.text, o.x, o.y, o.z ?? 0.3), [], at)
-    tl.call(() => fx.speed((o.strength ?? 1) * 0.6, 0.9), [], at)
   }
   tl.set(ball, { squashDeg: o.squashDeg ?? 90 }, at)
   tl.to(ball, { squash: o.squash ?? 0.45, duration: 0.03 }, at)
   tl.to(ball, { squash: 0, duration: 0.55, ease: 'elastic.out(1, 0.3)' }, at + 0.04)
-  tl.fromTo(stage.ring, { s: 0.15, o: 0.9 }, { s: 1.4, o: 0, duration: 0.45, ease: 'power2.out', immediateRender: false }, at)
   tl.fromTo(stage.rig, { shake: (o.shake ?? 0.18) / 3 }, { shake: 0, duration: 0.4, ease: 'power3.out', immediateRender: false }, at)
 }
 

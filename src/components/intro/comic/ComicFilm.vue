@@ -40,14 +40,15 @@ async function loadTenis(): Promise<TenisArt> {
 
 async function loadAssets() {
   try {
-    const [sheet, chute, bg, splash] = await Promise.all([
+    const [sheet, chute, bg] = await Promise.all([
       loadTexture('/intro/arte/bicicleta-poses.webp'),
       loadTexture('/intro/arte/bicicleta-chute.webp'),
       loadTexture('/intro/arte/futsal-fundo.webp'),
-      loadTexture('/intro/arte/mancha.webp').catch(() => undefined),
     ])
     const poses = sliceSheet(sheet, 3, 2, 6)
     poses[3] = chute
+    // sem a mancha de tinta atrás do atleta: deixava a cena carregada
+    const splash = undefined
     const futsal: SportArt = { bg, poses, splash }
     const [volei, hbSheet, hbBg, tenis, bqSheet, bqBg, hoop, hoopFront, bqDrib, hbRun] = await Promise.all([
       loadVolei(),
