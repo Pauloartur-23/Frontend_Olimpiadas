@@ -17,9 +17,18 @@ const router = createRouter({
   scrollBehavior: (_to, _from, saved) => saved ?? { top: 0 },
   routes: [
     { path: '/abertura-teste', name: 'intro-test', component: () => import('@/views/IntroTesteView.vue'), meta: { public: true, title: 'Teste da abertura' } },
-    { path: '/entrar', name: 'login', component: () => import('@/views/auth/LoginView.vue'), meta: { guest: true, title: 'Entrar' } },
-    { path: '/criar-conta', name: 'register', component: () => import('@/views/auth/RegisterView.vue'), meta: { guest: true, title: 'Criar conta' } },
-    { path: '/recuperar-senha', name: 'reset', component: () => import('@/views/auth/ResetView.vue'), meta: { guest: true, title: 'Recuperar senha' } },
+    {
+      // moldura única das telas de conta: a bola não some ao trocar entre elas
+      path: '/conta',
+      redirect: '/entrar',
+      component: () => import('@/components/auth/AuthShell.vue'),
+      meta: { guest: true },
+      children: [
+        { path: '/entrar', name: 'login', component: () => import('@/views/auth/LoginView.vue'), meta: { title: 'Entrar' } },
+        { path: '/criar-conta', name: 'register', component: () => import('@/views/auth/RegisterView.vue'), meta: { title: 'Criar conta' } },
+        { path: '/recuperar-senha', name: 'reset', component: () => import('@/views/auth/ResetView.vue'), meta: { title: 'Recuperar senha' } },
+      ],
+    },
     { path: '/c/:code', redirect: (to) => ({ path: '/entrar-na-sala', query: { code: String(to.params.code) } }) },
     {
       path: '/',
