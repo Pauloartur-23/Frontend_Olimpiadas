@@ -690,7 +690,7 @@ const netMesh = (() => {
       </g>
 
       <!-- camada da tela (não segue a câmera) -->
-      <g ref="ringEl" class="ring" :class="{ loading: exiting }" opacity="0">
+      <g ref="ringEl" class="ring" :class="{ loading: exiting, rest: heroMode === 'side' }" opacity="0">
         <circle r="146" class="ring-a" />
         <circle r="172" class="ring-b" />
         <g ref="loaderEl" opacity="0">
@@ -765,7 +765,7 @@ const netMesh = (() => {
   .fx :deep(.fx-ring) { fill: none; stroke: #fff; stroke-opacity: 0.9; stroke-width: 3; }
   .fx :deep(.fx-ray) { stroke: var(--field-500); stroke-width: 4; stroke-linecap: round; }
   .ring { pointer-events: none; }
-  .ring.loading .ring-a, .ring.loading .ring-b { opacity: 0; transition: opacity 0.25s ease; }
+  .ring.loading .ring-a, .ring.loading .ring-b, .ring.rest .ring-a, .ring.rest .ring-b { opacity: 0; transition: opacity 0.25s ease; }
   .ring.loading .loader-arc { stroke-width: 6; }
   .ring.loading .loader-track { stroke-width: 6; }
   .loader-text {
@@ -773,12 +773,12 @@ const netMesh = (() => {
     letter-spacing: 0.18em;
     text-transform: uppercase;
     text-anchor: middle;
-    fill: oklch(98% 0.006 85 / 0.85);
+    fill: var(--color-text-muted);
   }
-  .ring-a { fill: none; stroke: var(--field-500); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+  .ring-a { fill: none; stroke: var(--color-accent); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
   .ring-b {
     fill: none;
-    stroke: oklch(98% 0.006 85 / 0.3);
+    stroke: var(--color-line);
     stroke-width: 1.2;
     stroke-dasharray: 2 10;
     vector-effect: non-scaling-stroke;
@@ -786,8 +786,8 @@ const netMesh = (() => {
     animation: ring-spin 40s linear infinite;
   }
   @keyframes ring-spin { to { rotate: 360deg; } }
-  .loader-track { fill: none; stroke: oklch(98% 0.006 85 / 0.12); stroke-width: 3; vector-effect: non-scaling-stroke; }
-  .loader-arc { fill: none; stroke: var(--field-500); stroke-width: 3.5; stroke-linecap: round; stroke-dasharray: 22 78; vector-effect: non-scaling-stroke; }
+  .loader-track { fill: none; stroke: var(--color-line); stroke-width: 3; vector-effect: non-scaling-stroke; }
+  .loader-arc { fill: none; stroke: var(--color-accent); stroke-width: 3.5; stroke-linecap: round; stroke-dasharray: 22 78; vector-effect: non-scaling-stroke; }
   .fallback-ball { stroke: var(--pine-900); stroke-width: 2; }
 
   .hud { position: absolute; inset: 0; pointer-events: none; }
@@ -802,16 +802,17 @@ const netMesh = (() => {
     min-block-size: var(--touch);
     padding-inline: var(--space-4);
     font: 700 var(--text-sm) / 1 var(--font-text);
-    color: var(--chalk-50);
-    background: oklch(98% 0.006 85 / 0.1);
-    border: 1px solid oklch(98% 0.006 85 / 0.3);
+    /* pílula escura própria: legível sobre o fundo claro e sobre o filme */
+    color: oklch(98% 0.006 150);
+    background: oklch(17% 0.025 165 / 0.6);
+    border: 1px solid oklch(98% 0.006 150 / 0.3);
     border-radius: var(--radius-full);
     backdrop-filter: blur(6px);
     pointer-events: auto;
     cursor: pointer;
     transition: background var(--dur-fast) var(--ease-ui), transform var(--dur-fast) var(--ease-out);
   }
-  .skip:hover { background: oklch(98% 0.006 85 / 0.2); }
+  .skip:hover { background: oklch(17% 0.025 165 / 0.8); }
   .skip:active { transform: scale(0.97); }
   .caption {
     position: absolute;
@@ -822,7 +823,7 @@ const netMesh = (() => {
     column-gap: var(--space-3);
     align-items: end;
   }
-  .cap-n { grid-row: span 2; font: 900 clamp(2.2rem, 1.6rem + 2.4vw, 3.8rem) / 0.8 var(--font-display); color: var(--field-500); }
+  .cap-n { grid-row: span 2; font: 900 clamp(2.2rem, 1.6rem + 2.4vw, 3.8rem) / 0.8 var(--font-display); color: oklch(87% 0.17 95); }
   .cap-sport { font: 900 clamp(1.5rem, 1.1rem + 1.8vw, 2.6rem) / 0.85 var(--font-display); text-transform: uppercase; }
   .cap-move { font: 700 clamp(0.75rem, 0.7rem + 0.3vw, 0.95rem) / 1.2 var(--font-mono); text-transform: uppercase; letter-spacing: 0.14em; color: oklch(98% 0.006 85 / 0.7); }
   .bar { position: absolute; inset-inline: 0; inset-block-end: 0; block-size: 3px; background: oklch(98% 0.006 85 / 0.08); }

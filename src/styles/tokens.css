@@ -83,7 +83,8 @@
     --line-strong: 1.5px solid var(--color-line-strong);
     --shadow-pop: 0 1px 0 var(--color-line), 0 12px 32px -12px oklch(22% 0.035 160 / 0.22);
     /* sombra "carimbada" das peças principais: sem desfoque, deslocada */
-    --shadow-stamp: 3px 3px 0 var(--color-line-strong);
+    /* sombra das peças principais: macia, puxando para o verde */
+    --shadow-stamp: 0 8px 20px -10px oklch(45% 0.14 152 / 0.55);
 
     /* camadas */
     --z-header: 50;
@@ -100,8 +101,11 @@
   }
 
   /* tema escuro: o html recebe data-theme antes da primeira pintura (index.html) */
+  [data-theme="light"] { color-scheme: light; }
   [data-theme="dark"] {
     color-scheme: dark;
+    --color-live: oklch(72% 0.17 25);
+    --shadow-stamp: none;
     --color-bg: oklch(17% 0.02 165);
     --color-surface: oklch(21% 0.022 165);
     --color-surface-2: oklch(26% 0.024 165);

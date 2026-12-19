@@ -219,7 +219,7 @@ onBeforeUnmount(() => {
   }
   .caption { isolation: isolate; }
   .caption { position: absolute; inset-inline-start: var(--gutter); inset-block-end: var(--space-8); display: grid; grid-template-columns: auto 1fr; column-gap: var(--space-3); align-items: end; }
-  .cap-n { grid-row: span 2; font: 900 clamp(2.2rem, 1.6rem + 2.4vw, 3.8rem) / 0.8 var(--font-display); color: var(--field-500); }
+  .cap-n { grid-row: span 2; font: 900 clamp(2.2rem, 1.6rem + 2.4vw, 3.8rem) / 0.8 var(--font-display); color: oklch(87% 0.17 95); }
   .cap-sport { font: 900 clamp(1.5rem, 1.1rem + 1.8vw, 2.6rem) / 0.85 var(--font-display); text-transform: uppercase; }
   .cap-move { font: 700 0.9rem / 1.2 var(--font-mono); text-transform: uppercase; letter-spacing: 0.14em; opacity: 0.95; }
   .cap-enter-active { transition: opacity 0.35s, translate 0.5s var(--ease-out); }

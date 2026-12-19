@@ -89,6 +89,7 @@ defineExpose({ leave })
   .auth {
     position: relative;
     min-block-size: 100dvh;
+    overflow-x: clip;
     color: var(--color-text);
     background:
       radial-gradient(90% 70% at 20% 50%, var(--auth-glow) 0%, transparent 70%),
