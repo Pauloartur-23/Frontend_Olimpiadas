@@ -251,7 +251,7 @@ export function buildTenis(ctx: SceneCtx, a: TenisArt) {
   c.width = 16
   c.height = 4
   const g = c.getContext('2d')!
-  g.fillStyle = 'rgb(252,104,11)'
+  g.fillStyle = 'rgb(229,174,94)'
   g.fillRect(0, 0, 16, 4)
   const floor = new CanvasTexture(c)
   floor.colorSpace = a.bg.colorSpace
