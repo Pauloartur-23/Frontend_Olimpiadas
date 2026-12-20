@@ -1,11 +1,11 @@
 import { gsap } from 'gsap'
 import type { Texture } from 'three'
 import { skinIndex } from '../ballShader'
-import { actor, freeze } from './actor'
+import { actor, freeze, release } from './actor'
 import { boxArena } from './boxArena'
 import { impact, whipIn, whipOut, type SceneCtx } from './kit'
-import { SERVE, SERVE_W, SPIKER, SPIKER_W } from './poses'
-import { SERVE16, SERVE_END16, SETTER16, SETTER16_W, SPIKER16 } from './poses16'
+import { SPIKER, SPIKER_W } from './poses'
+import { SERVE16, SERVE16_W, SERVE_END16, SERVE_TURN, SETTER16, SETTER16_W, SPIKER16, SPIKER_TURN } from './poses16'
 
 /*
  * Vôlei e tênis: quadra de verdade em metros (x para a direita, z na direção da câmera, rede em
@@ -19,6 +19,9 @@ export interface VoleiArt {
   setter: Texture[]
   /** atacante: 16 quadros (1-4 corrida, 11-14 batida girando) + 16 (1-4 apoio, 5-12 salto, 13-16 queda) */
   spiker: Texture[]
+  /** dedos na frente da bola */
+  setterFront: Texture[]
+  spikerFront: (Texture | undefined)[]
 }
 
 /** 02 · Vôlei: levanta, a atacante vem de trás, salta e crava por cima da rede. */
@@ -34,8 +37,8 @@ export function buildVolei(ctx: SceneCtx, a: VoleiArt) {
   // 9 m entre as antenas: a faixa de cima fica a 2,4 m, como na quadra de verdade
   stage.addSprite([a.net], { w: 10.75, x: ox, y: 0, z: 0, anchor: 'bottom', renderOrder: 4 })
   const S = { x: ox + 2.5, z: 1.1 }
-  const setter = actor(stage, a.setter, SETTER16, SETTER16_W, S, 5)
-  const spiker = actor(stage, a.spiker, [...SPIKER, ...SPIKER16], SPIKER_W, { x: ox - 5, z: 8.5 }, 6)
+  const setter = actor(stage, a.setter, SETTER16, SETTER16_W, S, 5, a.setterFront)
+  const spiker = actor(stage, a.spiker, [...SPIKER, ...SPIKER16, ...SPIKER_TURN], SPIKER_W, { x: ox - 5, z: 8.5 }, 6, a.spikerFront)
 
   tl.call(() => ctx.fx.caption({ n: '02', sport: 'Vôlei', move: 'levantamento e cortada' }), [], 0)
   tl.call(() => void (stage.ballOrder = 10), [], 0)
@@ -50,16 +53,17 @@ export function buildVolei(ctx: SceneCtx, a: VoleiArt) {
   ;[0, 0.14, 0.28, 0.42, 0.56].forEach((t, i) => setter.show(tl, i, t))
   RISE.forEach((i, k) => {
     setter.show(tl, i, SET + k * STEP)
-    setter.hold(tl, i, SET + k * STEP, R)
+    // a bola afunda nos dedos e eles a empurram
+    setter.hold(tl, i, SET + k * STEP, [0.3, 0.36, 0.3, 0.22, 0.14, 0.06][k])
   })
   ;[0, 0.12, 0.3, 0.46, 0.64].forEach((t, k) => setter.show(tl, 11 + k, LIFT + t))
   const touch = setter.point(RISE[0], S)
-  tl.set(ball, { x: ox - 2, y: 1.4, z: 7, r: R, visible: true, skinA: skinIndex('volei'), skinB: skinIndex('volei'), mix: 0, squash: 0 }, 0)
+  tl.set(ball, { x: ox - 2, y: 1.4, z: 7, r: R, visible: true, skinA: skinIndex('volei'), skinB: skinIndex('volei'), mix: 0, squash: 0, dent: 0 }, 0)
   tl.set(ball.spin, { x: -5, y: 1, z: 2 }, 0)
   tl.to(ball, { x: touch.x, z: touch.z, duration: SET, ease: 'none' }, 0)
   tl.to(ball, { keyframes: [{ y: 3.5, duration: SET * 0.6, ease: 'power1.out' }, { y: touch.y, duration: SET * 0.4, ease: 'power1.in' }] }, 0)
   // sai dos dedos com os braços esticados
-  tl.set(stage.glue, { w: 0 }, LIFT)
+  release(tl, stage, LIFT)
   tl.set(ball, setter.point(10, S), LIFT)
 
   // ───── a atacante: corrida, apoio, salto ─────
@@ -76,15 +80,16 @@ export function buildVolei(ctx: SceneCtx, a: VoleiArt) {
 
   // ───── a bola sobe e encontra a mão dela lá em cima ─────
   // um arco só, dos dedos da levantadora até a mão da atacante (sobe direto, sem voltar)
-  const hand = spiker.point(10, J)
+  const TURN = 32
+  const hand = spiker.point(TURN, J)
   tl.to(ball, { x: hand.x, z: hand.z, duration: HIT - LIFT, ease: 'none' }, LIFT)
   tl.to(ball, { keyframes: [{ y: hand.y + 1.1, duration: (HIT - LIFT) * 0.6, ease: 'power1.out' }, { y: hand.y, duration: (HIT - LIFT) * 0.4, ease: 'power1.in' }] }, LIFT)
   tl.to(rig, { tx: ox - (narrow ? 0.6 : 0.3), ty: 2.1, tz: 1.5, yaw: -4, pitch: -2, dist: 6.7, duration: 1.35, ease: 'sine.inOut' }, 0.75)
 
   // ───── contato: o tempo para e a câmera dá a volta ─────
   const SPIN = 1.0
-  impact(ctx, tl, HIT, { x: hand.x + 0.5, y: hand.y + 0.1, z: hand.z, text: 'PÁ!', squashDeg: 300, squash: 0.35, shake: 0.12 })
-  const SHOT = freeze(tl, stage, spiker, [10, 11, 12, 13, 12, 11], HIT, SPIN, R)
+  impact(ctx, tl, HIT, { x: hand.x + 0.5, y: hand.y + 0.1, z: hand.z, text: 'PÁ!', squashDeg: 242, squash: 0.28, shake: 0.12 })
+  const SHOT = freeze(tl, stage, spiker, TURN, HIT, SPIN, 0.6, 0.32)
   tl.to(spiker.hip, { y: J.y + 0.08, duration: SPIN, ease: 'none', onUpdate: spiker.place }, HIT)
   tl.to(rig, { yaw: 50, pitch: -9, dist: 5.6, ty: 2.3, roll: 4, duration: SPIN * 0.6, ease: 'sine.inOut' }, HIT)
   tl.to(rig, { yaw: 20, pitch: -4, roll: 0, duration: SPIN * 0.4, ease: 'sine.in' }, HIT + SPIN * 0.6)
@@ -92,7 +97,9 @@ export function buildVolei(ctx: SceneCtx, a: VoleiArt) {
   // ───── crava do outro lado da rede e quica ─────
   const FLY = 0.36
   const spot = { x: ox + 0.9, y: 0.28, z: -5 }
-  tl.set(stage.glue, { w: 0 }, SHOT)
+  release(tl, stage, SHOT)
+  // vai para longe da câmera: passa por trás do braço
+  tl.call(() => void (stage.ballOrder = 4.5), [], SHOT)
   tl.set(ball.spin, { x: -18, y: 0, z: 4 }, SHOT)
   tl.to(ball, { x: spot.x, z: spot.z, duration: FLY, ease: 'none' }, SHOT)
   tl.to(ball, { y: spot.y, duration: FLY, ease: 'power1.in' }, SHOT)
@@ -105,7 +112,7 @@ export function buildVolei(ctx: SceneCtx, a: VoleiArt) {
   spiker.show(tl, M + 14, SHOT + 0.3)
   spiker.show(tl, M + 15, SHOT + 0.42)
   tl.to(rig, { tx: ox + 0.5, ty: 1.4, tz: -2, yaw: 8, pitch: 5, dist: narrow ? 11.5 : 8.6, duration: FLY + 0.1, ease: 'power2.inOut' }, SHOT)
-  impact(ctx, tl, SHOT + FLY, { ...spot, text: '', squashDeg: 90, squash: 0.5, shake: 0.14, quiet: true })
+  impact(ctx, tl, SHOT + FLY, { ...spot, text: '', squashDeg: 270, squash: 0.5, shake: 0.14, quiet: true })
   tl.to(ball, { x: ox + 1.6, z: -9, duration: 0.6, ease: 'none' }, SHOT + FLY + 0.02)
   tl.to(ball, { y: 2.6, duration: 0.6, ease: 'power2.out' }, SHOT + FLY + 0.02)
 
@@ -121,6 +128,8 @@ export interface TenisArt {
   net: Texture
   /** saque: 12 quadros (7-10 batida girando) + 16 (até a batida) + 16 (da batida até voltar) */
   serve: Texture[]
+  /** raquete (12) e mão (16) na frente da bola */
+  serveFront: Texture[]
 }
 
 /** 04 · Tênis: lança a bola, arma, salta e saca por cima da rede. */
@@ -134,7 +143,7 @@ export function buildTenis(ctx: SceneCtx, a: TenisArt) {
   boxArena(stage, a.bg, ox, { horizon: 0.06, focal: 1.4, eye: 6.58, net: 29.4, corner: [7.9, 42.6], edge: [11.8, 33.1], crowdBack: [0.25, 0.33], crowdEdge: [0.17, 0.34] })
   stage.addSprite([a.net], { w: 13.1, x: ox, y: 0, z: 0, anchor: 'bottom', renderOrder: 4 })
   const S = { x: ox + 0.9, z: 12.3 }
-  const P = actor(stage, a.serve, [...SERVE, ...SERVE16, ...SERVE_END16], SERVE_W, S, 6)
+  const P = actor(stage, a.serve, [...SERVE_TURN, ...SERVE16, ...SERVE_END16], SERVE16_W, S, 6, a.serveFront)
 
   tl.call(() => ctx.fx.caption({ n: '04', sport: 'Tênis', move: 'saque' }), [], 0)
   tl.call(() => void (stage.ballOrder = 10), [], 0)
@@ -143,12 +152,12 @@ export function buildTenis(ctx: SceneCtx, a: TenisArt) {
   // ───── mostra a bola, lança e arma ─────
   const TOSS = 0.56
   const HIT = 1.46
-  const M = 12
+  const M = 16
   const LAND = M + 16
   const UP = 1.1
   ;[0, 0.1, 0.19, 0.27, 0.34, 0.41, 0.47, 0.52].forEach((t, i) => {
     P.show(tl, M + i, t)
-    P.hold(tl, M + i, t, R)
+    P.hold(tl, M + i, t, 0.06)
   })
   ;[0.64, 0.8, 0.96].forEach((t, i) => P.show(tl, M + 8 + i, t))
   ;[0, 0.09, 0.17, 0.24, 0.3].forEach((t, i) => P.show(tl, M + 11 + i, UP + t, true))
@@ -156,11 +165,11 @@ export function buildTenis(ctx: SceneCtx, a: TenisArt) {
   tl.set(P.hip, { x: S.x, z: S.z }, 0)
   tl.fromTo(P.hip, { y: 0.95 }, { x: J.x, y: J.y, z: J.z, duration: HIT - UP, ease: 'power2.out', immediateRender: false, onUpdate: P.place }, UP)
 
-  tl.set(ball, { r: R, visible: true, skinA: skinIndex('tenis'), skinB: skinIndex('tenis'), mix: 0, squash: 0 }, 0)
+  tl.set(ball, { r: R, visible: true, skinA: skinIndex('tenis'), skinB: skinIndex('tenis'), mix: 0, squash: 0, dent: 0 }, 0)
   tl.set(ball.spin, { x: 2, y: 4, z: 0 }, 0)
   const palm = P.point(M + 7, S)
-  const hit = P.point(6, J)
-  tl.set(stage.glue, { w: 0 }, TOSS)
+  const hit = P.point(0, J)
+  release(tl, stage, TOSS)
   tl.set(ball, palm, TOSS)
   tl.to(ball, { x: hit.x, z: hit.z, duration: HIT - TOSS, ease: 'none' }, TOSS)
   tl.to(ball, { keyframes: [{ y: hit.y + 1.0, duration: 0.5, ease: 'power1.out' }, { y: hit.y, duration: HIT - TOSS - 0.5, ease: 'power1.in' }] }, TOSS)
@@ -168,8 +177,8 @@ export function buildTenis(ctx: SceneCtx, a: TenisArt) {
 
   // ───── contato: o tempo para e a câmera dá a volta ─────
   const SPIN = 1.0
-  impact(ctx, tl, HIT, { x: hit.x + 0.4, y: hit.y, z: hit.z, text: 'PLÁ!', squashDeg: 270, squash: 0.25, shake: 0.12 })
-  const SHOT = freeze(tl, stage, P, [6, 7, 8, 9, 8, 7], HIT, SPIN, R)
+  impact(ctx, tl, HIT, { x: hit.x + 0.4, y: hit.y, z: hit.z, text: 'PLÁ!', squashDeg: 248, squash: 0.2, shake: 0.12 })
+  const SHOT = freeze(tl, stage, P, 0, HIT, SPIN, 0.6, 0.3)
   tl.to(P.hip, { y: J.y + 0.06, duration: SPIN, ease: 'none', onUpdate: P.place }, HIT)
   tl.to(rig, { yaw: 52, pitch: -10, dist: 5.4, ty: 2.1, roll: 4, duration: SPIN * 0.6, ease: 'sine.inOut' }, HIT)
   tl.to(rig, { yaw: 16, pitch: -3, roll: 0, duration: SPIN * 0.4, ease: 'sine.in' }, HIT + SPIN * 0.6)
@@ -177,7 +186,9 @@ export function buildTenis(ctx: SceneCtx, a: TenisArt) {
   // ───── passa por cima da rede e quica na área de saque ─────
   const FLY = 0.5
   const spot = { x: ox - 1.6, y: 0.2, z: -5 }
-  tl.set(stage.glue, { w: 0 }, SHOT)
+  release(tl, stage, SHOT)
+  // vai para longe da câmera: passa por trás do braço
+  tl.call(() => void (stage.ballOrder = 4.5), [], SHOT)
   tl.set(ball.spin, { x: -22, y: 3, z: 0 }, SHOT)
   tl.to(ball, { x: spot.x, z: spot.z, duration: FLY, ease: 'none' }, SHOT)
   tl.to(ball, { y: spot.y, duration: FLY, ease: 'power1.in' }, SHOT)
@@ -188,7 +199,7 @@ export function buildTenis(ctx: SceneCtx, a: TenisArt) {
   tl.to(P.hip, { y: 0.83, z: J.z - 0.5, duration: 0.22, ease: 'power2.in', onUpdate: P.place }, SHOT)
   for (let k = 3; k < 16; k++) P.show(tl, LAND + k, SHOT + 0.21 + (k - 3) * 0.055)
   tl.to(rig, { tx: ox - 0.6, ty: 1.2, tz: 2, yaw: 6, pitch: 8, dist: 16, duration: FLY + 0.1, ease: 'power2.inOut' }, SHOT)
-  impact(ctx, tl, SHOT + FLY, { ...spot, text: '', squashDeg: 90, squash: 0.45, shake: 0.08, quiet: true })
+  impact(ctx, tl, SHOT + FLY, { ...spot, text: '', squashDeg: 270, squash: 0.45, shake: 0.08, quiet: true })
   tl.to(ball, { x: ox - 2.5, z: -11, duration: 0.6, ease: 'none' }, SHOT + FLY + 0.02)
   tl.to(ball, { y: 1.7, duration: 0.6, ease: 'power2.out' }, SHOT + FLY + 0.02)
 

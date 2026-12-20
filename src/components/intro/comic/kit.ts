@@ -31,7 +31,7 @@ export interface ImpactOpts {
   y: number
   z?: number
   text: string
-  /** para onde a bola amassa (graus, 0 = direita, 90 = cima) */
+  /** de que lado foi o toque (graus, 0 = direita, 90 = cima) */
   squashDeg?: number
   squash?: number
   strength?: number

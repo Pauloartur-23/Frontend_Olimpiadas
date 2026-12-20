@@ -1,10 +1,9 @@
 import { gsap } from 'gsap'
 import type { Texture } from 'three'
 import { skinIndex } from '../ballShader'
-import { actor, freeze } from './actor'
+import { actor, freeze, release } from './actor'
 import { impact, ringArena, ringPoint, whipIn, whipOut, type SceneCtx } from './kit'
-import { HAND_THROW, HAND_THROW_W, SHOT, SHOT_W } from './poses'
-import { DRIBBLE16, DRIBBLE16_W, HAND_RUN16, HAND_RUN16_W, HAND_THROW16, SHOT16 } from './poses16'
+import { DRIBBLE16, DRIBBLE16_W, HAND_RUN16, HAND_RUN16_W, HAND_THROW16, HAND_THROW16_W, HAND_TURN, SHOT16, SHOT16_W, SHOT_TURN } from './poses16'
 
 /*
  * Handebol e basquete, no ginásio redondo. Nenhum desenho traz a bola: é sempre a mesma bola 3D,
@@ -15,8 +14,11 @@ export interface HandArt {
   bg: Texture
   /** corrida com a bola na mão: 16 quadros */
   run: Texture[]
-  /** arremesso: 12 quadros (4-7 armado com a câmera girando) + 16 (1-8 impulso e salto, 9-11 braço vindo, 12 soltou, 13-16 queda) */
+  /** arremesso: 16 ângulos da pose armada + 16 (1-8 impulso e salto, 9-11 braço vindo, 12 soltou, 13-16 queda) */
   poses: Texture[]
+  /** dedos na frente da bola */
+  runFront: Texture[]
+  posesFront: Texture[]
 }
 
 /** 03 · Handebol: corre com a bola, salta, o tempo para e arremessa no gol. */
@@ -31,13 +33,13 @@ export function buildHandebol(ctx: SceneCtx, a: HandArt) {
   const { bgH } = ringArena(stage, a.bg, ox, FLOOR_V, [[0, 0.27, 0.42], [0.335, 0.34, 0.46], [1, 0.27, 0.34]])
   const goal = ringPoint(ox, bgH, FLOOR_V, 0.86, 0.5, 1.5)
   const X0 = ox - 6.6
-  const RN = actor(stage, a.run, HAND_RUN16, HAND_RUN16_W, { x: X0, z: 0 })
-  const P = actor(stage, a.poses, [...HAND_THROW, ...HAND_THROW16], HAND_THROW_W, { x: X0, z: 0 })
+  const RN = actor(stage, a.run, HAND_RUN16, HAND_RUN16_W, { x: X0, z: 0 }, 5, a.runFront)
+  const P = actor(stage, a.poses, [...HAND_TURN, ...HAND_THROW16], HAND_THROW16_W, { x: X0, z: 0 }, 5, a.posesFront)
 
   tl.call(() => ctx.fx.caption({ n: '03', sport: 'Handebol', move: 'arremesso' }), [], 0)
   tl.call(() => void (stage.ballOrder = 10), [], 0)
   whipIn(ctx, tl, 0, { tx: X0 + 1, ty: 1.4, tz: 0, yaw: 12, pitch: 2, dist: 6.8, roll: -2, fov: 32 })
-  tl.set(ball, { visible: true, r: R, skinA: skinIndex('handebol'), skinB: skinIndex('handebol'), mix: 0, squash: 0 }, 0)
+  tl.set(ball, { visible: true, r: R, skinA: skinIndex('handebol'), skinB: skinIndex('handebol'), mix: 0, squash: 0, dent: 0 }, 0)
   tl.set(ball.spin, { x: 0, y: 0.6, z: 0 }, 0)
 
   // ───── corrida: bola na mão em todos os quadros ─────
@@ -48,7 +50,7 @@ export function buildHandebol(ctx: SceneCtx, a: HandArt) {
   tl.set(RN.hip, { y: 0.87 }, 0)
   for (let k = 0; k < 16; k++) {
     RN.show(tl, k, k * 0.05, true)
-    RN.hold(tl, k, k * 0.05, R)
+    RN.hold(tl, k, k * 0.05)
   }
   tl.fromTo(RN.hip, { x: X0 }, { x: ox - 2.6, duration: RUN, ease: 'none', immediateRender: false, onUpdate: RN.place }, 0)
 
@@ -57,11 +59,11 @@ export function buildHandebol(ctx: SceneCtx, a: HandArt) {
   const J = { x: ox - 1.3, y: 1.95, z: 0 }
   tl.set(RN.sprite.pos, { opacity: 0 }, RUN)
   tl.set(P.sprite.pos, { opacity: 1 }, RUN)
-  const M = 12
+  const M = 16
   const STEP = (ARM - RUN) / 8
   for (let k = 0; k < 8; k++) {
     P.show(tl, M + k, RUN + k * STEP, k > 2)
-    P.hold(tl, M + k, RUN + k * STEP, R)
+    P.hold(tl, M + k, RUN + k * STEP)
   }
   tl.fromTo(P.hip, { x: ox - 2.6 }, { x: J.x, duration: ARM - RUN, ease: 'power1.out', immediateRender: false, onUpdate: P.place }, RUN)
   tl.fromTo(P.hip, { y: 1.02 }, { y: J.y, duration: 5 * STEP, ease: 'power2.out', immediateRender: false, onUpdate: P.place }, RUN + 3 * STEP)
@@ -70,7 +72,7 @@ export function buildHandebol(ctx: SceneCtx, a: HandArt) {
 
   // ───── armado no alto: o tempo para e a câmera dá a volta ─────
   const SPIN = 1.0
-  const THROW = freeze(tl, stage, P, [3, 4, 5, 6, 5, 4], ARM, SPIN, R)
+  const THROW = freeze(tl, stage, P, 0, ARM, SPIN, 0.58)
   tl.to(P.hip, { y: J.y + 0.1, duration: SPIN, ease: 'none', onUpdate: P.place }, ARM)
   tl.to(rig, { yaw: 54, pitch: -8, dist: 5.6, ty: 2.2, roll: 4, duration: SPIN * 0.58, ease: 'sine.inOut' }, ARM)
   tl.to(rig, { yaw: 4, pitch: -4, roll: 0, duration: SPIN * 0.42, ease: 'sine.in' }, ARM + SPIN * 0.58)
@@ -78,15 +80,16 @@ export function buildHandebol(ctx: SceneCtx, a: HandArt) {
   // ───── o braço vem, solta e a bola vai ao gol ─────
   for (let k = 0; k < 3; k++) {
     P.show(tl, M + 8 + k, THROW + k * 0.05, true)
-    P.hold(tl, M + 8 + k, THROW + k * 0.05, R)
+    // a mão empurra cada vez mais
+    P.hold(tl, M + 8 + k, THROW + k * 0.05, 0.2 + k * 0.08)
   }
   const REL = THROW + 0.15
   P.show(tl, M + 11, REL, true)
   const from = P.point(M + 11, { x: J.x, y: J.y + 0.1, z: 0 })
-  tl.set(stage.glue, { w: 0 }, REL)
+  release(tl, stage, REL)
   tl.set(ball, from, REL)
   tl.set(ball.spin, { x: 0, y: 4, z: -16 }, REL)
-  impact(ctx, tl, REL, { ...from, text: '', squashDeg: 0, squash: 0.25, shake: 0.1, quiet: true })
+  impact(ctx, tl, REL, { ...from, text: '', squashDeg: 188, squash: 0.25, shake: 0.1, quiet: true })
   const FLY = 0.7
   tl.to(ball, { x: goal.x, z: goal.z, duration: FLY, ease: 'sine.in' }, REL)
   tl.to(ball, { y: goal.y, duration: FLY, ease: 'sine.out' }, REL)
@@ -113,6 +116,9 @@ export interface BasketArt {
   poses: Texture[]
   /** drible sem a bola desenhada (16 quadros): a bola 3D quica */
   dribble: Texture[]
+  /** dedos na frente da bola */
+  posesFront: Texture[]
+  dribbleFront: Texture[]
   /** a cesta inteira (tabela, aro, rede e coluna) e só a frente do aro com a rede */
   hoop: Texture
   hoopFront: Texture
@@ -139,7 +145,7 @@ export function buildBasquete(ctx: SceneCtx, a: BasketArt) {
   front.mat.depthTest = false
   const X0 = ox - 4.6
   const XS = ox - 3.9
-  const P = actor(stage, a.poses, [...SHOT, ...SHOT16], SHOT_W, { x: XS, z: 0 })
+  const P = actor(stage, a.poses, [...SHOT_TURN, ...SHOT16], SHOT16_W, { x: XS, z: 0 }, 5, a.posesFront)
 
   whipIn(ctx, tl, 0, { tx: X0 + 0.2, ty: 1.7, tz: 0, yaw: -14, pitch: 2, dist: 7.2, roll: 0, fov: 32 })
   tl.set([back.pos, front.pos], { y: 0, rot: 0, scale: 1 }, 0)
@@ -152,7 +158,7 @@ export function buildBasquete(ctx: SceneCtx, a: BasketArt) {
   }, [], 0)
   // drible: 16 desenhos por quique, com o quadril sempre na mesma altura
   const HIPD = 1.08
-  const D = actor(stage, a.dribble, DRIBBLE16, DRIBBLE16_W, { x: X0, z: 0 })
+  const D = actor(stage, a.dribble, DRIBBLE16, DRIBBLE16_W, { x: X0, z: 0 }, 5, a.dribbleFront)
   D.hip.y = HIPD
   tl.set(D.hip, { x: X0, y: HIPD }, 0)
   tl.set(D.sprite.pos, { opacity: 1 }, 0)
@@ -163,7 +169,7 @@ export function buildBasquete(ctx: SceneCtx, a: BasketArt) {
   // o passe vem da frente dele (da direita, do lado da cesta) e a mão sobe para receber
   const CATCH = 0.55
   ;[12, 13, 14, 15].forEach((i, k) => D.show(tl, i, k * 0.14, true))
-  tl.set(ball, { x: X0 + 5.5, y: 2.4, z: 0.6, r: RB, visible: true, skinA: skinIndex('basquete'), skinB: skinIndex('basquete'), mix: 0, squash: 0, squashDeg: 90 }, 0)
+  tl.set(ball, { x: X0 + 5.5, y: 2.4, z: 0.6, r: RB, visible: true, skinA: skinIndex('basquete'), skinB: skinIndex('basquete'), mix: 0, squash: 0, squashDeg: 90, dent: 0 }, 0)
   tl.set(ball.spin, { x: 0, y: 0, z: -9 }, 0)
   const h0 = D.point(0, { x: X0, y: HIPD, z: 0 }, -13)
   tl.to(ball, { x: h0.x, z: h0.z, duration: CATCH, ease: 'none' }, 0)
@@ -206,8 +212,11 @@ export function buildBasquete(ctx: SceneCtx, a: BasketArt) {
         ball.x = p.x
         ball.y = p.y
         ball.z = p.z
-        // achata um pouco no chão
-        ball.squash = Math.max(0, 1 - Math.abs(q - FLOOR) / 0.5) * 0.25
+        // achata na palma quando a mão empurra e recebe, e no chão quando bate
+        const floor = Math.max(0, 1 - Math.abs(q - FLOOR) / 0.6)
+        const palm = q < LET ? 0.12 + 0.22 * Math.sin((Math.PI * q) / LET) : q < BACK ? 0 : 0.34 - 0.05 * (q - BACK)
+        ball.squashDeg = floor ? 270 : (DRIBBLE16[ORDER[Math.floor(q)]].d ?? 90)
+        ball.dent = floor ? floor * 0.42 : palm
       },
     },
     D0,
@@ -216,12 +225,12 @@ export function buildBasquete(ctx: SceneCtx, a: BasketArt) {
   // ───── junta, agacha e salta com a bola nas mãos ─────
   tl.set(P.sprite.pos, { opacity: 1 }, G)
   tl.set(D.sprite.pos, { opacity: 0 }, G)
-  tl.set(ball, { r: R, squash: 0 }, G)
+  tl.set(ball, { r: R, squash: 0, dent: 0 }, G)
   const SET = G + 0.56
-  const M = 12
+  const M = 16
   for (let k = 0; k < 8; k++) {
     P.show(tl, M + k, G + k * 0.07, k > 4)
-    P.hold(tl, M + k, G + k * 0.07, R)
+    P.hold(tl, M + k, G + k * 0.07)
   }
   const J = { x: XS + 0.15, y: 2.05, z: 0 }
   tl.fromTo(P.hip, { x: XS }, { x: J.x, duration: SET - G, ease: 'none', immediateRender: false, onUpdate: P.place }, G)
@@ -230,7 +239,9 @@ export function buildBasquete(ctx: SceneCtx, a: BasketArt) {
 
   // ───── bola no alto: o tempo para e a câmera dá a volta ─────
   const SPIN = 1.1
-  const OUT = freeze(tl, stage, P, [4, 5, 6, 7, 8, 7, 6, M + 8], SET, SPIN, R)
+  const OUT = freeze(tl, stage, P, 0, SET, SPIN, 0.58)
+  P.show(tl, M + 8, OUT - 0.05, true)
+  P.hold(tl, M + 8, OUT - 0.05)
   tl.to(P.hip, { y: J.y + 0.1, duration: SPIN - 0.1, ease: 'none', onUpdate: P.place }, SET + 0.1)
   tl.to(rig, { yaw: 62, pitch: -10, dist: 5.6, roll: 4, duration: SPIN * 0.58, ease: 'sine.inOut' }, SET)
   tl.to(rig, { yaw: 4, pitch: -4, roll: 0, duration: SPIN * 0.42, ease: 'sine.in' }, SET + SPIN * 0.58)
@@ -238,7 +249,7 @@ export function buildBasquete(ctx: SceneCtx, a: BasketArt) {
   // ───── solta: voa em arco até o aro ─────
   P.show(tl, M + 9, OUT, true)
   const rel = P.point(M + 9, { x: J.x, y: J.y + 0.1, z: 0 })
-  tl.set(stage.glue, { w: 0 }, OUT)
+  release(tl, stage, OUT)
   tl.set(ball, rel, OUT)
   tl.set(ball.spin, { x: 0, y: 0, z: 7 }, OUT)
   const FLY = 1.05

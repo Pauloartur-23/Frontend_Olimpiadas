@@ -38,6 +38,8 @@ export interface PlaneOpts {
   anchor?: 'center' | 'bottom'
   opacity?: number
   renderOrder?: number
+  /** por quadro: o que passa na frente da bola (dedos, pé, raquete) */
+  front?: (Texture | undefined)[]
 }
 
 export interface Sprite {
@@ -48,6 +50,7 @@ export interface Sprite {
   billboard: number
   anchor: 'center' | 'bottom'
   w: number
+  front?: { mesh: Mesh; mat: MeshBasicMaterial; frames: (Texture | undefined)[] }
   base: Vector3
   /** deslocamento animável */
   pos: { x: number; y: number; z: number; rot: number; scale: number; opacity: number }
@@ -77,7 +80,10 @@ export interface BallVis {
   mix: number
   flash: number
   squash: number
+  /** lado do toque na tela, em graus (0 = direita, 90 = cima) */
   squashDeg: number
+  /** quanto o lado do toque está chapado (0 a 1) */
+  dent: number
   visible: boolean
   spin: { x: number; y: number; z: number }
 }
@@ -143,6 +149,7 @@ export class ComicStage {
     flash: 0,
     squash: 0,
     squashDeg: 90,
+    dent: 0,
     visible: true,
     spin: { x: 0.3, y: 4, z: 0.2 },
   }
@@ -178,6 +185,7 @@ export class ComicStage {
         uFlash: { value: 0 },
         uSquash: { value: 0 },
         uSqDir: { value: new Vector2(0, 1) },
+        uDent: { value: 0 },
         uRim: { value: new Color('#FFD02E') },
         uToon: { value: 1 },
       },
@@ -214,6 +222,7 @@ export class ComicStage {
   /** Ordem de desenho da bola entre os sprites (padrão 10: na frente de tudo). */
   set ballOrder(v: number) {
     this.ballMesh.renderOrder = v
+    for (const s of this.sprites) if (s.front) s.front.mesh.renderOrder = v + 0.1
   }
 
   /** Um plano com imagem (fundo, atleta ou primeiro plano). */
@@ -243,16 +252,30 @@ export class ComicStage {
       base: new Vector3(o.x ?? 0, o.y ?? 0, o.z ?? 0),
       pos: { x: 0, y: 0, z: 0, rot: 0, scale: 1, opacity: o.opacity ?? 1 },
     }
+    if (o.front) {
+      // mesma folha, só com os dedos: desenhada depois da bola e sem teste de profundidade
+      const fm = new MeshBasicMaterial({ map: o.front.find(Boolean), transparent: true, depthWrite: false, depthTest: false })
+      for (const f of o.front) if (f) (f.minFilter = LinearFilter), (f.generateMipmaps = false)
+      const over = new Mesh(geo, fm)
+      over.renderOrder = this.ballMesh.renderOrder + 0.1
+      over.visible = false
+      mesh.add(over)
+      s.front = { mesh: over, mat: fm, frames: o.front }
+    }
     this.sprites.push(s)
     return s
   }
 
   setFrame(s: Sprite, i: number) {
     const f = Math.max(0, Math.min(s.frames.length - 1, Math.round(i)))
-    if (f === s.frame) return
+    if (f === s.frame && !s.front) return
     s.frame = f
     s.mat.map = s.frames[f]
-    s.mat.needsUpdate = true
+    if (s.front) {
+      const t = s.front.frames[f]
+      s.front.mesh.visible = !!t
+      if (t) s.front.mat.map = t
+    }
   }
 
   /** Posição da câmera a partir do giro em volta do alvo. */
@@ -312,6 +335,7 @@ export class ComicStage {
       m.scale.setScalar(s.w * s.pos.scale)
       m.rotation.set(0, yaw * s.billboard, (s.pos.rot * Math.PI) / 180)
       s.mat.opacity = s.pos.opacity
+      if (s.front) s.front.mat.opacity = s.pos.opacity
       m.visible = s.pos.opacity > 0.002
     }
 
@@ -325,8 +349,6 @@ export class ComicStage {
       const y0 = g.sprite.anchor === 'bottom' ? 0 : -aspect / 2
       this.glueP.set(g.u - 0.5, y0 + g.v * aspect, 0.02)
       m.localToWorld(this.glueP)
-      // a bola encosta por cima do ponto, não atravessa o desenho
-      this.glueP.y += b.r * 0.9
       b.x += (this.glueP.x - b.x) * g.w
       b.y += (this.glueP.y - b.y) * g.w
       b.z += (this.glueP.z - b.z) * g.w
@@ -340,6 +362,12 @@ export class ComicStage {
     }
     this.ballMesh.visible = b.visible
     this.ballMesh.position.set(b.x, b.y, b.z)
+    if (g.sprite && b.squash) {
+      // amassa contra a mão: o lado do toque fica parado e o centro é que chega perto
+      const t = (b.squashDeg * Math.PI) / 180
+      this.axis.set(Math.cos(t), Math.sin(t), 0).applyQuaternion(this.camera.quaternion)
+      this.ballMesh.position.addScaledVector(this.axis, b.squash * b.r * g.w)
+    }
     this.ballMesh.scale.setScalar(b.r)
     const u = this.ballMat.uniforms
     u.uSkinA.value = b.skinA
@@ -348,7 +376,8 @@ export class ComicStage {
     u.uFlash.value = b.flash
     u.uSquash.value = b.squash
     const sa = (b.squashDeg * Math.PI) / 180
-    ;(u.uSqDir.value as Vector2).set(Math.cos(sa), -Math.sin(sa))
+    ;(u.uSqDir.value as Vector2).set(Math.cos(sa), Math.sin(sa))
+    u.uDent.value = Math.min(0.8, Math.max(0, b.dent))
 
     // sombra da bola no chão (y = 0)
     const lift = Math.max(0, b.y - b.r)
@@ -367,7 +396,7 @@ export class ComicStage {
 
   /** Sobe todas as texturas para a GPU e compila os shaders antes de tocar: sem travadas nos cortes. */
   warm() {
-    for (const s of this.sprites) for (const f of s.frames) this.renderer.initTexture(f)
+    for (const s of this.sprites) for (const f of [...s.frames, ...(s.front?.frames ?? [])]) if (f) this.renderer.initTexture(f)
     const hidden: { visible: boolean }[] = []
     this.scene.traverse((o) => {
       if (!o.visible) {
@@ -380,7 +409,7 @@ export class ComicStage {
   }
 
   dispose() {
-    for (const s of this.sprites) for (const f of s.frames) f.dispose()
+    for (const s of this.sprites) for (const f of [...s.frames, ...(s.front?.frames ?? [])]) f?.dispose()
     this.scene.traverse((o) => {
       const m = o as Mesh
       m.geometry?.dispose()

@@ -32,6 +32,8 @@ varying vec3 vViewN;
 varying vec3 vViewPos;
 uniform float uSquash;
 uniform vec2 uSqDir;
+// 0 a 1: quanto o lado do toque (uSqDir) fica chapado contra a mão, o pé ou o chão
+uniform float uDent;
 void main() {
   vObjN = normalize(position);
   vViewN = normalize(normalMatrix * normal);
@@ -42,6 +44,12 @@ void main() {
   vec2 d = mv.xy - c.xy;
   float along = dot(d, uSqDir);
   vec2 perp = d - uSqDir * along;
+  if (along > 0.0 && uDent > 0.0) {
+    float a = along / length(modelViewMatrix[0].xyz);
+    float flatK = pow(1.0 / (1.0 - uDent), 4.0) - 1.0;
+    along /= pow(1.0 + flatK * a * a * a * a, 0.25);
+  }
+  perp *= 1.0 + uDent * 0.22;
   d = uSqDir * along * (1.0 - uSquash) + perp * (1.0 + uSquash * 0.55);
   gl_Position = projectionMatrix * vec4(c.xy + d, mv.z, 1.0);
 }
@@ -214,8 +222,6 @@ void main() {
   float facing = max(dot(n, isOrthographic ? vec3(0.0, 0.0, 1.0) : normalize(-vViewPos)), 0.0);
   float ink = smoothstep(0.30, 0.24, facing);
   toon = mix(toon, hex(20.0, 18.0, 28.0), ink);
-  // borda branca fina por fora do traço, como o recorte dos atletas
-  toon = mix(toon, vec3(0.97), smoothstep(0.1, 0.06, facing));
   lit = mix(lit, toon, uToon);
   lit = mix(lit, vec3(1.0), uFlash);
   gl_FragColor = vec4(lit, 1.0);

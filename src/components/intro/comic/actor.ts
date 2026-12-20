@@ -6,6 +6,8 @@ export interface Pose {
   hip: number
   u?: number
   v?: number
+  /** de que lado da bola fica a mão (graus na tela, 90 = em cima) */
+  d?: number
 }
 
 /** folga embaixo do desenho dentro da célula (4 de 448 px) */
@@ -21,8 +23,8 @@ export interface Actor {
   place: () => void
   /** centro da bola no quadro i com a câmera girada yaw graus; sem y, o quadro está com os pés no chão */
   point: (i: number, hip: { x: number; y?: number; z: number }, yaw?: number) => { x: number; y: number; z: number }
-  /** prende a bola (raio r) no ponto do quadro i */
-  hold: (tl: gsap.core.Timeline, i: number, at: number, r: number) => void
+  /** prende a bola no ponto do quadro i; dent = quanto ela cede do lado da mão */
+  hold: (tl: gsap.core.Timeline, i: number, at: number, dent?: number) => void
 }
 
 /**
@@ -30,8 +32,8 @@ export interface Actor {
  * curva só e os desenhos trocam em volta dele, então nada pula; a sombra no chão acompanha.
  * billboard 1: os desenhos já trazem o ângulo da câmera.
  */
-export function actor(stage: ComicStage, frames: Texture[], poses: Pose[], w: number, at: { x: number; z: number }, order = 5): Actor {
-  const sprite = stage.addSprite(frames, { w, billboard: 1, anchor: 'bottom', renderOrder: order })
+export function actor(stage: ComicStage, frames: Texture[], poses: Pose[], w: number, at: { x: number; z: number }, order = 5, front?: (Texture | undefined)[]): Actor {
+  const sprite = stage.addSprite(frames, { w, billboard: 1, anchor: 'bottom', renderOrder: order, front })
   const hip = { x: at.x, y: 1, z: at.z }
   const shadow = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false }))
   shadow.rotation.x = -Math.PI / 2
@@ -72,22 +74,39 @@ export function actor(stage: ComicStage, frames: Texture[], poses: Pose[], w: nu
       const a = (yaw * Math.PI) / 180
       return { x: h.x + d * Math.cos(a), y: bottom + p.v! * w, z: h.z - d * Math.sin(a) + 0.02 }
     },
-    // a cola do palco apoia a bola por cima do ponto (0,9 raio): desconta para o centro cair nele
-    hold: (tl, i, t, r) => void tl.set(stage.glue, { sprite, u: poses[i].u!, v: poses[i].v! - (r * 0.9) / w, w: 1 }, t),
+    hold: (tl, i, t, dent = 0.14) => {
+      const { u, v, d } = poses[i]
+      tl.set(stage.glue, { sprite, u, v, w: 1 }, t)
+      tl.set(stage.ball, { squashDeg: d, dent }, t)
+    },
   }
 }
 
+/** quantos ângulos tem cada folha de giro */
+const TURN = 16
+
 /**
- * O tempo para e a câmera dá a volta: os quadros do giro (order) passam enquanto quem chama gira a
- * câmera. A bola fica presa no ponto de cada quadro e quase não roda. Devolve o instante em que solta.
+ * O tempo para e a câmera dá a volta: os 16 ângulos da pose (a partir do quadro `first`) vão e voltam
+ * junto com a câmera. `up` é a parte do tempo na ida; quem chama gira a câmera com sine.inOut na ida
+ * e sine.in na volta, e cada desenho entra na hora em que ela passa por aquele ângulo. A bola fica
+ * presa no ponto de cada quadro, amassada (dent), e quase não roda. Devolve o instante em que solta.
  */
-export function freeze(tl: gsap.core.Timeline, stage: ComicStage, a: Actor, order: number[], at: number, dur: number, r: number) {
-  order.forEach((i, k) => {
-    const t = at + (k * dur) / order.length
-    a.show(tl, i, t, true)
-    a.hold(tl, i, t, r)
-  })
+export function freeze(tl: gsap.core.Timeline, stage: ComicStage, a: Actor, first: number, at: number, dur: number, up: number, dent?: number) {
+  const put = (k: number, t: number) => {
+    a.show(tl, first + k, t, true)
+    a.hold(tl, first + k, t, dent)
+  }
+  const last = TURN - 1
+  put(0, at)
+  for (let k = 1; k <= last; k++) put(k, at + (up * dur * Math.acos(1 - (2 * (k - 0.5)) / last)) / Math.PI)
+  for (let k = 1; k < last; k++) put(last - k, at + up * dur + ((1 - up) * dur * Math.acos(1 - (k - 0.5) / last)) / (Math.PI / 2))
   tl.call(() => void (stage.timeScale = 0.15), [], at)
   tl.call(() => void (stage.timeScale = 1), [], at + dur)
   return at + dur
+}
+
+/** A bola sai da mão (ou do pé): solta a cola e volta a ficar redonda, com um tremido. */
+export function release(tl: gsap.core.Timeline, stage: ComicStage, at: number) {
+  tl.set(stage.glue, { w: 0 }, at)
+  tl.to(stage.ball, { dent: 0, duration: 0.35, ease: 'elastic.out(1, 0.35)' }, at)
 }
