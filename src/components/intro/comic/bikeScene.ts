@@ -66,7 +66,7 @@ export function buildBike(ctx: SceneCtx, a: BikeArt, opts: { whip?: boolean } = 
   const narrow = stage.camera.aspect < 1
 
   const { bgH } = ringArena(stage, a.bg, ox, FLOOR_V, [[0.2, 0.57, 0.715], [0.455, 0.6, 0.715], [1, 0.25, 0.51]])
-  const goal = ringPoint(ox, bgH, FLOOR_V, 0.1, 0.7, 1.5)
+  const goal = ringPoint(ox, bgH, FLOOR_V, 0.065, 0.75, 1.5)
   const RN = stage.addSprite(a.run, { w: RUN_W, x: ox, y: -0.06, z: 0, billboard: 1, anchor: 'bottom', renderOrder: 5 })
   const P = stage.addSprite([...a.kick, ...a.orbit], { w: W, x: ox, y: 0, z: 0, billboard: 1, anchor: 'bottom', renderOrder: 5 })
 

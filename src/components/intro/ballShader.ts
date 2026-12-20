@@ -209,7 +209,7 @@ void main() {
   // dois tons, como a pintura dos atletas
   float band = diff > 0.3 ? 1.04 : 0.78;
   vec3 toon = col * band;
-  toon = mix(toon, vec3(1.0), smoothstep(0.62, 0.68, spec) * 0.85);
+  // sem brilho branco: a bolinha clara parecia uma mancha na bola girando
   // borda medida contra a direção da câmera (com perspectiva, n.z não chega a 0 na borda)
   float facing = max(dot(n, isOrthographic ? vec3(0.0, 0.0, 1.0) : normalize(-vViewPos)), 0.0);
   float ink = smoothstep(0.30, 0.24, facing);

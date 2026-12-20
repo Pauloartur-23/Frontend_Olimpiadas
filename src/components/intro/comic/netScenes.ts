@@ -49,8 +49,8 @@ export function buildVolei(ctx: SceneCtx, a: VoleiArt) {
   tl.set(ball.spin, { x: -5, y: 1, z: 2 }, 0)
   tl.to(ball, { x: touch.x, z: touch.z, duration: SET, ease: 'none' }, 0)
   tl.to(ball, { keyframes: [{ y: 3.5, duration: SET * 0.6, ease: 'power1.out' }, { y: touch.y, duration: SET * 0.4, ease: 'power1.in' }] }, 0)
-  ;[4, 5, 6, 7].forEach((i, k) => setter.hold(tl, i, SET + [0, 0.08, 0.2, 0.28][k], R))
-  tl.set(stage.glue, { w: 0 }, OUT)
+  // só encosta nos dedos e já sobe: presa à mão nos quadros seguintes ela descia junto com ela
+  const LIFT = SET + 0.06
 
   // ───── a atacante: corrida, apoio, salto (um desenho a cada 0,1 s) ─────
   const HIT = 2.2
@@ -64,11 +64,10 @@ export function buildVolei(ctx: SceneCtx, a: VoleiArt) {
   tl.fromTo(spiker.hip, { y: 1.05 }, { y: J.y, duration: HIT - 1.66, ease: 'power2.out', immediateRender: false }, 1.66)
 
   // ───── a bola sobe e encontra a mão dela lá em cima ─────
-  const up = setter.point(8, S)
+  // um arco só, dos dedos da levantadora até a mão da atacante (sobe direto, sem voltar)
   const hand = spiker.point(10, J)
-  tl.set(ball, up, OUT)
-  tl.to(ball, { x: hand.x, z: hand.z, duration: HIT - OUT, ease: 'none' }, OUT)
-  tl.to(ball, { keyframes: [{ y: hand.y + 1.1, duration: (HIT - OUT) * 0.58, ease: 'power1.out' }, { y: hand.y, duration: (HIT - OUT) * 0.42, ease: 'power1.in' }] }, OUT)
+  tl.to(ball, { x: hand.x, z: hand.z, duration: HIT - LIFT, ease: 'none' }, LIFT)
+  tl.to(ball, { keyframes: [{ y: hand.y + 1.1, duration: (HIT - LIFT) * 0.6, ease: 'power1.out' }, { y: hand.y, duration: (HIT - LIFT) * 0.4, ease: 'power1.in' }] }, LIFT)
   tl.to(rig, { tx: ox - (narrow ? 0.6 : 0.3), ty: 2.1, tz: 1.5, yaw: -4, pitch: -2, dist: 6.7, duration: 1.35, ease: 'sine.inOut' }, 0.75)
 
   // ───── contato: o tempo para e a câmera dá a volta ─────
@@ -86,8 +85,7 @@ export function buildVolei(ctx: SceneCtx, a: VoleiArt) {
   tl.set(ball.spin, { x: -18, y: 0, z: 4 }, SHOT)
   tl.to(ball, { x: spot.x, z: spot.z, duration: FLY, ease: 'none' }, SHOT)
   tl.to(ball, { y: spot.y, duration: FLY, ease: 'power1.in' }, SHOT)
-  // longe ela vira um ponto: cresce no caminho
-  tl.to(ball, { r: 0.28, duration: FLY, ease: 'none' }, SHOT)
+  // tamanho real: a perspectiva já a deixa menor do outro lado da rede
   // passou da rede: fica atrás dela
   tl.call(() => void (stage.ballOrder = 3.5), [], SHOT + FLY * 0.26)
   spiker.show(tl, 14, SHOT + 0.04, true)
@@ -170,8 +168,8 @@ export function buildTenis(ctx: SceneCtx, a: TenisArt) {
   tl.set(ball.spin, { x: -22, y: 3, z: 0 }, SHOT)
   tl.to(ball, { x: spot.x, z: spot.z, duration: FLY, ease: 'none' }, SHOT)
   tl.to(ball, { y: spot.y, duration: FLY, ease: 'power1.in' }, SHOT)
-  // longe ela vira um ponto: cresce no caminho
-  tl.to(ball, { r: 0.27, duration: FLY, ease: 'none' }, SHOT)
+  // tamanho real: vai diminuindo até o outro lado da quadra (só um pouco maior, para não sumir)
+  tl.to(ball, { r: R * 1.25, duration: FLY, ease: 'none' }, SHOT)
   tl.call(() => void (stage.ballOrder = 3.5), [], SHOT + FLY * 0.71)
   P.show(tl, 10, SHOT, true)
   tl.to(P.hip, { y: 0.95, z: J.z - 0.5, duration: 0.28, ease: 'power2.in', onUpdate: P.place }, SHOT)
