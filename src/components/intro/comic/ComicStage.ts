@@ -113,7 +113,7 @@ export function sliceSheet(sheet: Texture, cols: number, rows: number, count = c
 }
 
 /** Sombra macia redonda, desenhada uma vez num canvas. */
-function blobTexture(): CanvasTexture {
+export function blobTexture(): CanvasTexture {
   const c = document.createElement('canvas')
   c.width = c.height = 128
   const g = c.getContext('2d')!

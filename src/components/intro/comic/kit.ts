@@ -1,4 +1,3 @@
-import { gsap } from 'gsap'
 import { CanvasTexture, CircleGeometry, DoubleSide, Mesh, MeshBasicMaterial, MirroredRepeatWrapping, PlaneGeometry, SRGBColorSpace, type Texture } from 'three'
 import type { ComicStage, Sprite } from './ComicStage'
 
@@ -15,13 +14,6 @@ export interface ComicFx {
   clear: () => void
 }
 
-export interface SportArt {
-  bg: Texture
-  /** 6 poses (folha 3x2 já recortada) */
-  poses: Texture[]
-  splash?: Texture
-}
-
 export interface SceneCtx {
   stage: ComicStage
   fx: ComicFx
@@ -31,63 +23,11 @@ export interface SceneCtx {
   ox: number
 }
 
-/** maior que um atleta real de propósito: a quadra fica em segundo plano */
-export const ATHLETE_W = 2.8
 const BG_W = 56
 const BG_Z = -14
 
-/**
- * Fundo do ginásio e piso 3D. floorV = altura (de cima, 0 a 1) em que o chão encontra a parede
- * na imagem; essa linha fica em y = 0.
- */
-export function arena(stage: ComicStage, bg: Texture, ox: number, floorV: number) {
-  const img = bg.image as { width: number; height: number }
-  const bgH = BG_W * (img.height / img.width)
-  const s = stage.addSprite([bg], { w: BG_W, x: ox, y: (floorV - 0.5) * bgH, z: BG_Z, renderOrder: 0 })
-  const floor = courtFloor(bg)
-  floor.position.x = ox
-  stage.scene.add(floor)
-  return { sprite: s, bgH, floor }
-}
-
-/** Ponto da imagem do fundo (u da esquerda, f de cima) no mundo, um pouco à frente do fundo. */
-export function bgPoint(ox: number, bgH: number, floorV: number, u: number, f: number, dz = 0.4) {
-  return { x: ox + (u - 0.5) * BG_W, y: (floorV - f) * bgH, z: BG_Z + dz }
-}
-
-export function athlete(stage: ComicStage, poses: Texture[], x: number, z = 0) {
-  return stage.addSprite(poses, { w: ATHLETE_W, x, y: 0, z, billboard: 0.85, anchor: 'bottom', renderOrder: 5 })
-}
-
-export function splashSprite(stage: ComicStage, tex: Texture | undefined, x: number, y = 1.9) {
-  return tex ? stage.addSprite([tex], { w: 4.6, x, y, z: -1.2, billboard: 0.8, opacity: 0, renderOrder: 1 }) : null
-}
-
-/** Ponto (u, v) de um quadro do atleta, em metros, com o atleta em (x, lift). Sem o giro de frente. */
-export function poseWorld(x: number, lift: number, u: number, v: number) {
-  return { x: x + (u - 0.5) * ATHLETE_W, y: lift + v * ATHLETE_W }
-}
-
 export function frameAt(tl: gsap.core.Timeline, stage: ComicStage, s: Sprite, at: number, i: number) {
   tl.call(() => stage.setFrame(s, i), [], at)
-}
-
-/** Corrida em ciclo: alterna dois quadros enquanto o atleta anda. */
-export function runCycle(tl: gsap.core.Timeline, stage: ComicStage, s: Sprite, from: number, to: number, a: number, b: number, step = 0.13) {
-  let k = 0
-  for (let t = from; t < to - 0.01; t += step) frameAt(tl, stage, s, t, k++ % 2 ? b : a)
-}
-
-/** Câmera lenta no filme todo (a bola também gira mais devagar). */
-export function slowmo(ctx: SceneCtx, tl: gsap.core.Timeline, at: number, hold: number, scale = 0.15) {
-  const { root, stage } = ctx
-  const sync = () => void (stage.timeScale = root.timeScale())
-  tl.call(() => {
-    gsap
-      .timeline()
-      .to(root, { timeScale: scale, duration: 0.08, ease: 'power2.out', onUpdate: sync })
-      .to(root, { timeScale: 1, duration: 0.35, ease: 'power2.in', onUpdate: sync }, `+=${hold}`)
-  }, [], at)
 }
 
 export interface ImpactOpts {
@@ -116,19 +56,6 @@ export function impact(ctx: SceneCtx, tl: gsap.core.Timeline, at: number, o: Imp
   tl.to(ball, { squash: o.squash ?? 0.45, duration: 0.03 }, at)
   tl.to(ball, { squash: 0, duration: 0.55, ease: 'elastic.out(1, 0.3)' }, at + 0.04)
   tl.fromTo(stage.rig, { shake: (o.shake ?? 0.18) / 3 }, { shake: 0, duration: 0.4, ease: 'power3.out', immediateRender: false }, at)
-}
-
-/** Bola presa a um ponto do quadro do atleta, de `from` até `to`. */
-export function glueBall(tl: gsap.core.Timeline, stage: ComicStage, s: Sprite, u: number, v: number, from: number, to: number, ramp = 0.1) {
-  tl.set(stage.glue, { sprite: s, u, v }, from - ramp - 0.001)
-  if (ramp > 0) tl.fromTo(stage.glue, { w: 0 }, { w: 1, duration: ramp, ease: 'power2.in', immediateRender: false }, from - ramp)
-  else tl.set(stage.glue, { w: 1 }, from)
-  tl.set(stage.glue, { w: 0 }, to)
-}
-
-/** Troca o ponto da bola presa, sem soltar (ex.: corrida com a bola na mão). */
-export function moveGlue(tl: gsap.core.Timeline, stage: ComicStage, u: number, v: number, at: number) {
-  tl.set(stage.glue, { u, v }, at)
 }
 
 /** Saída de cena: a câmera chicoteia para o lado com linhas de velocidade e um clarão. */
@@ -239,6 +166,8 @@ export function ringArena(stage: ComicStage, bg: Texture, ox: number, floorV: nu
   const time = { value: 0 }
   const v3 = (q: number[]) => `vec3(${q.map((n) => n.toFixed(3)).join(', ')})`
   const mat = new MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: DoubleSide })
+  // cada ginásio tem a sua torcida: sem isso o three reaproveita o shader do primeiro
+  mat.customProgramCacheKey = () => JSON.stringify(crowd)
   mat.onBeforeCompile = (s) => {
     s.uniforms.uTime = time
     s.fragmentShader = s.fragmentShader

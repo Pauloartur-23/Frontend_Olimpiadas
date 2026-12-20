@@ -9,7 +9,7 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { ComicStage, loadTexture, sliceSheet } from '@/components/intro/comic/ComicStage'
 import { buildBike, type BikeArt } from '@/components/intro/comic/bikeScene'
 import type { ComicFx, SceneCtx } from '@/components/intro/comic/kit'
-import { buildTenis, buildVolei, type TenisArt, type VoleiArt } from '@/components/intro/comic/flatScenes'
+import { buildTenis, buildVolei, type TenisArt, type VoleiArt } from '@/components/intro/comic/netScenes'
 import { buildBasquete, buildHandebol, type BasketArt, type HandArt } from '@/components/intro/comic/sportsScenes'
 
 const root = ref<HTMLDivElement>()
@@ -24,16 +24,18 @@ let tl: gsap.core.Timeline | null = null
 let ro: ResizeObserver | null = null
 let powId = 0
 
+const art = (name: string) => loadTexture(`/intro/arte/${name}.webp`)
+
 async function loadVolei(): Promise<VoleiArt> {
   const [bg, net, setter, spiker] = await Promise.all(
-    ['fundo', 'rede', 'levantadora', 'atacante'].map((n) => loadTexture(`/intro/arte/volei-v4-${n}.webp`)),
+    ['volei-v4-fundo', 'volei-v4-rede', 'volei-levantadora-12', 'volei-atacante-16'].map(art),
   )
-  return { bg, net, setter: sliceSheet(setter, 4, 2, 8), spiker: sliceSheet(spiker, 5, 2, 9) }
+  return { bg, net, setter: sliceSheet(setter, 4, 3), spiker: sliceSheet(spiker, 4, 4) }
 }
 
 async function loadTenis(): Promise<TenisArt> {
-  const [bg, net, serve] = await Promise.all(['fundo', 'rede', 'saque'].map((n) => loadTexture(`/intro/arte/tenis-v4-${n}.webp`)))
-  return { bg, net, serve: sliceSheet(serve, 4, 2, 8) }
+  const [bg, net, serve] = await Promise.all(['tenis-v4-fundo', 'tenis-v4-rede', 'tenis-saque-12'].map(art))
+  return { bg, net, serve: sliceSheet(serve, 4, 3) }
 }
 
 async function loadAssets() {
@@ -47,22 +49,22 @@ async function loadAssets() {
     const futsal: BikeArt = { bg, run: sliceSheet(ftRun, 4, 2, 8), kick: sliceSheet(kick, 4, 3, 12), orbit: sliceSheet(orbit, 4, 2, 8) }
     const [volei, hbSheet, hbBg, tenis, bqSheet, bqBg, hoop, hoopFront, bqDrib, hbRun] = await Promise.all([
       loadVolei(),
-      loadTexture('/intro/arte/handebol-v4-arremesso.webp'),
+      loadTexture('/intro/arte/handebol-arremesso-sem-bola.webp'),
       loadTexture('/intro/arte/handebol-fundo.webp'),
       loadTenis(),
-      loadTexture('/intro/arte/basquete-v4-arremesso.webp'),
+      loadTexture('/intro/arte/basquete-arremesso-12.webp'),
       loadTexture('/intro/arte/basquete-fundo.webp'),
       loadTexture('/intro/arte/basquete-cesta.webp'),
       loadTexture('/intro/arte/basquete-aro-frente.webp'),
       loadTexture('/intro/arte/basquete-v4-drible.webp'),
-      loadTexture('/intro/arte/handebol-v4-corrida.webp'),
+      loadTexture('/intro/arte/handebol-corrida-sem-bola.webp'),
     ])
     return {
       futsal,
       volei: volei as VoleiArt,
-      handebol: { bg: hbBg as Texture, poses: sliceSheet(hbSheet as Texture, 4, 2, 8), run: sliceSheet(hbRun as Texture, 4, 2, 8) } satisfies HandArt,
+      handebol: { bg: hbBg as Texture, poses: sliceSheet(hbSheet as Texture, 4, 3), run: sliceSheet(hbRun as Texture, 4, 2, 8) } satisfies HandArt,
       tenis: tenis as TenisArt,
-      basquete: { bg: bqBg as Texture, poses: sliceSheet(bqSheet as Texture, 4, 2, 8), hoop: hoop as Texture, hoopFront: hoopFront as Texture, dribble: sliceSheet(bqDrib as Texture, 4, 2, 8) } satisfies BasketArt,
+      basquete: { bg: bqBg as Texture, poses: sliceSheet(bqSheet as Texture, 4, 3), hoop: hoop as Texture, hoopFront: hoopFront as Texture, dribble: sliceSheet(bqDrib as Texture, 4, 2, 8) } satisfies BasketArt,
     }
   } catch {
     return null
