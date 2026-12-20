@@ -1,5 +1,5 @@
 import { CanvasTexture, CircleGeometry, DoubleSide, Mesh, MeshBasicMaterial, MirroredRepeatWrapping, PlaneGeometry, SRGBColorSpace, type Texture } from 'three'
-import type { ComicStage, Sprite } from './ComicStage'
+import type { ComicStage } from './ComicStage'
 
 /**
  * Peças comuns das cenas em estilo quadrinho: ginásio (fundo + piso), atleta,
@@ -25,10 +25,6 @@ export interface SceneCtx {
 
 const BG_W = 56
 const BG_Z = -14
-
-export function frameAt(tl: gsap.core.Timeline, stage: ComicStage, s: Sprite, at: number, i: number) {
-  tl.call(() => stage.setFrame(s, i), [], at)
-}
 
 export interface ImpactOpts {
   x: number

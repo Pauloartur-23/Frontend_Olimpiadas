@@ -1,14 +1,17 @@
 import { gsap } from 'gsap'
 import type { Texture } from 'three'
 import { skinIndex } from '../ballShader'
+import { BIKE16, RUN16, RUN16_W } from './poses16'
 import { impact, ringArena, ringPoint, whipIn, whipOut, type SceneCtx } from './kit'
 
 export type { ComicFx } from './kit'
 
 export interface BikeArt {
   bg: Texture
-  /** corrida: 8 quadros */
+  /** corrida: 16 quadros */
   run: Texture[]
+  /** freio, salto e perna subindo (1-12), queda (13-16) */
+  mid: Texture[]
   /** o lance: 12 quadros, do freio até sentar no chão */
   kick: Texture[]
   /** o chute congelado, visto com a câmera dando a volta: 8 quadros */
@@ -18,7 +21,7 @@ export interface BikeArt {
 /** altura do quadril e ponta do pé de cada quadro, em frações da célula (0,0 = canto de baixo à esquerda) */
 interface PoseInfo {
   hip: number
-  foot: { u: number; v: number }
+  foot?: { u: number; v: number }
   /** pés (ou mãos) no chão: a base do quadro fica em y = 0 */
   ground?: boolean
 }
@@ -36,7 +39,7 @@ const KICK: PoseInfo[] = [
   { hip: 0.165, foot: { u: 0.29, v: 0.565 }, ground: true },
   { hip: 0.141, foot: { u: 0.375, v: 0.589 }, ground: true },
 ]
-const ORBIT: PoseInfo[] = [
+const ORBIT: Required<Pick<PoseInfo, 'hip' | 'foot'>>[] = [
   { hip: 0.4, foot: { u: 0.646, v: 0.913 } },
   { hip: 0.4, foot: { u: 0.644, v: 0.906 } },
   { hip: 0.4, foot: { u: 0.666, v: 0.917 } },
@@ -47,7 +50,8 @@ const ORBIT: PoseInfo[] = [
   { hip: 0.4, foot: { u: 0.74, v: 0.884 } },
 ]
 const W = 2.55
-const RUN_W = 2.25
+/** altura do quadril na corrida: fica parado e os pés é que saem do chão */
+const RUN_HIP = 0.96
 const BALL_R = 0.19
 const FLOOR_V = 0.82
 /** onde ele salta */
@@ -67,8 +71,8 @@ export function buildBike(ctx: SceneCtx, a: BikeArt, opts: { whip?: boolean } = 
 
   const { bgH } = ringArena(stage, a.bg, ox, FLOOR_V, [[0.2, 0.57, 0.715], [0.455, 0.6, 0.715], [1, 0.25, 0.51]])
   const goal = ringPoint(ox, bgH, FLOOR_V, 0.065, 0.75, 1.5)
-  const RN = stage.addSprite(a.run, { w: RUN_W, x: ox, y: -0.06, z: 0, billboard: 1, anchor: 'bottom', renderOrder: 5 })
-  const P = stage.addSprite([...a.kick, ...a.orbit], { w: W, x: ox, y: 0, z: 0, billboard: 1, anchor: 'bottom', renderOrder: 5 })
+  const RN = stage.addSprite(a.run, { w: RUN16_W, x: ox, y: 0, z: 0, billboard: 1, anchor: 'bottom', renderOrder: 5 })
+  const P = stage.addSprite([...a.kick, ...a.orbit, ...a.mid], { w: W, x: ox, y: 0, z: 0, billboard: 1, anchor: 'bottom', renderOrder: 5 })
 
   const RUN = 0.8
   const HIT = 1.52
@@ -82,28 +86,37 @@ export function buildBike(ctx: SceneCtx, a: BikeArt, opts: { whip?: boolean } = 
   tl.set(RN.pos, { x: X0, opacity: 1 }, 0)
   tl.set(P.pos, { opacity: 0 }, 0)
   tl.to(RN.pos, { x: JUMP_X - 0.7, duration: RUN, ease: 'none' }, 0)
-  for (let k = 0; k < 8; k++) tl.call(() => stage.setFrame(RN, k), [], k * 0.1)
+  for (let k = 0; k < 16; k++) {
+    const step = () => {
+      stage.setFrame(RN, k)
+      RN.pos.y = RUN_HIP - RUN16[k].hip * RUN16_W
+    }
+    tl.call(step, [], k * 0.05)
+  }
   tl.to(rig, { tx: ox + JUMP_X + 0.2, yaw: -12, dist: 6.6, roll: 0, duration: RUN + 0.15, ease: 'sine.inOut' }, 0)
 
-  // ───── freia, agacha, salta: um desenho a cada 0,1 s e o quadril numa curva só ─────
+  // ───── freia, agacha, salta: um desenho a cada 0,06 s e o quadril numa curva só ─────
   tl.set(RN.pos, { opacity: 0 }, RUN)
   tl.set(P.pos, { x: JUMP_X - 0.6, opacity: 1 }, RUN)
   tl.to(P.pos, { x: JUMP_X, duration: 0.45, ease: 'power2.out' }, RUN)
+  const M = 20
+  // pés ou mãos no chão nos 4 primeiros e nos 3 últimos
+  const poses: PoseInfo[] = [...KICK, ...ORBIT, ...BIKE16.map((p, i) => ({ hip: p.hip, ground: i < 4 || i > 12 }))]
   const hip = { y: 1.35 }
   let pose = KICK[0]
   const place = () => void (P.pos.y = pose.ground ? 0 : hip.y - pose.hip * W)
   const show = (i: number, at: number) =>
     tl.call(
       () => {
-        pose = i < 12 ? KICK[i] : ORBIT[i - 12]
+        pose = poses[i]
         stage.setFrame(P, i)
         place()
       },
       [],
       at,
     )
-  ;[0, 0.1, 0.22, 0.3, 0.4, 0.5, 0.6].forEach((t, i) => show(i, RUN + t))
-  tl.fromTo(hip, { y: 1.3 }, { y: 2.0, duration: HIT - RUN - 0.3, ease: 'power2.out', immediateRender: false, onUpdate: place }, RUN + 0.3)
+  for (let k = 0; k < 12; k++) show(M + k, RUN + k * 0.06)
+  tl.fromTo(hip, { y: 0.85 }, { y: 2.0, duration: HIT - RUN - 0.24, ease: 'power2.out', immediateRender: false, onUpdate: place }, RUN + 0.24)
   tl.to(rig, { ty: 2.3, dist: 6.2, yaw: -4, pitch: -3, duration: HIT - RUN - 0.15, ease: 'power2.inOut' }, RUN + 0.15)
 
   // ───── a bola vem cruzada, do alto, direto para o pé ─────
@@ -136,7 +149,7 @@ export function buildBike(ctx: SceneCtx, a: BikeArt, opts: { whip?: boolean } = 
   tl.to(ball, { y: goal.y, duration: FLY, ease: 'sine.in' }, SHOT)
   // longe ela sumiria: cresce um pouco no caminho
   tl.to(ball, { r: 0.42, duration: FLY, ease: 'power1.in' }, SHOT)
-  ;[8, 9, 10, 11].forEach((i, k) => show(i, SHOT + [0, 0.2, 0.32, 0.44][k]))
+  ;[8, M + 12, 9, M + 13, M + 14, M + 15].forEach((i, k) => show(i, SHOT + [0, 0.1, 0.2, 0.28, 0.38, 0.5][k]))
   tl.to(hip, { y: 1.2, duration: 0.2, ease: 'power2.in', onUpdate: place }, SHOT)
   tl.to(rig, { tx: ox - (narrow ? 12 : 9), ty: 2.4, yaw: 38, pitch: 1, dist: 12, fov: 36, duration: FLY + 0.1, ease: 'power2.inOut' }, SHOT)
   impact(ctx, tl, SHOT + FLY, { x: goal.x, y: goal.y, z: goal.z, text: 'GOL!', squashDeg: 180, squash: 0.4, shake: 0.2 })
