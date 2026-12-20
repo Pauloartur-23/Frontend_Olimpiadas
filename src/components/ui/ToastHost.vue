@@ -46,7 +46,7 @@ const { toasts, dismiss } = useToast()
     box-shadow: var(--shadow-pop);
     pointer-events: auto;
   }
-  .toast[data-tone="error"] { background: var(--color-danger); color: var(--paper-50); }
+  .toast[data-tone="error"] { background: var(--color-danger); color: var(--chalk-50); }
   .toast[data-tone="success"] .icon { color: var(--color-accent); }
   .text { flex: 1; }
   .close { display: grid; place-items: center; inline-size: var(--touch); block-size: 2.25rem; }

@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { ApiError } from '@/services/api'
+import { resetIntro } from '@/composables/useIntro'
 import { authApi } from '@/services/auth'
 import type { User } from '@/types'
 
@@ -41,6 +42,7 @@ export const useAuthStore = defineStore('auth', () => {
       await authApi.logout()
     } finally {
       user.value = null
+      resetIntro()
     }
   }
 

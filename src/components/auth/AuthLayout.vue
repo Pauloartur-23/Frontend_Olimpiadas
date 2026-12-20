@@ -1,80 +1,80 @@
 <script setup lang="ts">
-import CourtArt from './CourtArt.vue'
+import { inject } from 'vue'
+import { AUTH_SHELL } from '@/components/auth/authShell'
 
+// conteúdo de uma tela de conta; a bola e a moldura ficam no AuthShell (rota mãe)
 interface Props {
   eyebrow: string
   title: string
   lead?: string
 }
 defineProps<Props>()
+
+const shell = inject(AUTH_SHELL)
+
+/** Logo depois de entrar: a bola gira no centro até a página de destino estar pronta. */
+const leave = (to = '/') => shell?.leave(to) ?? Promise.resolve()
+
+defineExpose({ leave })
 </script>
 
 <template>
-  <div class="auth">
-    <header class="hero">
-      <CourtArt class="hero-art" />
-      <div class="brand">
-        <span class="wordmark" aria-label="Jogos">JOGOS</span>
-        <span class="tag label">salas · tabelas · placar</span>
-      </div>
-    </header>
-    <main class="sheet">
-      <div class="sheet-inner">
-        <p class="label eyebrow">{{ eyebrow }}</p>
-        <h1 class="title">{{ title }}</h1>
-        <p v-if="lead" class="lead">{{ lead }}</p>
-        <slot />
-      </div>
-      <footer class="foot"><slot name="foot" /></footer>
-    </main>
+  <div class="panel">
+    <p class="eyebrow">{{ eyebrow }}</p>
+    <h1 class="title" tabindex="-1">{{ title }}</h1>
+    <p v-if="lead" class="lead">{{ lead }}</p>
+    <slot />
+    <footer class="foot"><slot name="foot" /></footer>
   </div>
 </template>
 
 <style scoped>
 @layer components {
-  .auth { display: grid; min-block-size: 100dvh; grid-template-rows: minmax(14rem, 36dvh) 1fr; }
-  .hero {
-    position: relative;
-    overflow: hidden;
-    background: var(--color-invert-bg);
-    color: var(--color-invert-text);
-  }
-  .hero-art { position: absolute; inset: -8% -12% 10%; opacity: 0.9; }
-  .brand {
-    position: absolute;
-    inset-inline: var(--gutter);
-    inset-block-end: calc(var(--radius-lg) + var(--space-3));
-    display: grid;
-    gap: var(--space-1);
-  }
-  .wordmark {
-    font: 900 var(--text-display) / 0.78 var(--font-display);
-    letter-spacing: -0.01em;
-    color: var(--color-invert-text);
-  }
-  .tag { color: var(--color-accent); }
-  .sheet {
-    position: relative;
+  .panel {
     display: flex;
     flex-direction: column;
-    margin-block-start: calc(-1 * var(--radius-lg));
-    padding: var(--space-6) var(--gutter) max(var(--space-6), env(safe-area-inset-bottom));
-    background: var(--color-bg);
-    border-start-start-radius: var(--radius-lg);
-    border-start-end-radius: var(--radius-lg);
+    gap: var(--space-4);
+    inline-size: min(100%, 26rem);
+    margin-inline: auto;
   }
-  .sheet-inner { display: flex; flex-direction: column; gap: var(--space-4); inline-size: min(100%, 26rem); margin-inline: auto; flex: 1; }
-  .eyebrow { color: var(--color-accent-text); }
-  .title { font-size: var(--text-2xl); margin-block-start: calc(-1 * var(--space-2)); }
-  .lead { color: var(--color-text-muted); }
-  .foot { inline-size: min(100%, 26rem); margin: var(--space-6) auto 0; text-align: center; font-size: var(--text-sm); }
+  .eyebrow {
+    align-self: flex-start;
+    padding: var(--space-1) var(--space-3);
+    font: 700 var(--text-xs) / 1.4 var(--font-mono);
+    letter-spacing: var(--tracking-label);
+    text-transform: uppercase;
+    color: var(--color-accent-text);
+    background: var(--color-accent-soft);
+    border-radius: var(--radius-full);
+  }
+  .title { font-size: var(--text-2xl); margin-block-start: calc(-1 * var(--space-1)); }
+  .lead { color: var(--color-text-muted); margin-block-start: calc(-1 * var(--space-2)); }
+  .foot {
+    padding-block-start: var(--space-4);
+    font-size: var(--text-sm);
+    text-align: center;
+    border-block-start: var(--line);
+  }
 
-  @media (width >= 64rem) {
-    .auth { grid-template-columns: 1.1fr 1fr; grid-template-rows: none; }
-    .hero-art { inset: 10% -6% 22%; }
-    .brand { inset-block-end: var(--space-12); }
-    .sheet { margin: 0; border-radius: 0; justify-content: center; padding-block: var(--space-12); }
-    .sheet-inner { flex: none; }
+  /* celular: menos espaço para caber sem rolar */
+  @media (width < 48rem), (max-aspect-ratio: 21/20) {
+    .panel { gap: var(--space-3); }
+    .title { font-size: clamp(2.25rem, 1.8rem + 2vw, 2.75rem); }
+    .foot { padding-block-start: var(--space-3); }
+  }
+  /* celular baixinho: o texto de apoio sai para o formulário caber */
+  @media (width < 48rem) and (max-height: 42rem) {
+    .lead { display: none; }
+  }
+  @media (width >= 48rem) and (min-aspect-ratio: 21/20) {
+    .panel {
+      inline-size: min(100%, 28rem);
+      padding: var(--space-6) var(--space-8);
+      background: var(--color-surface);
+      border: var(--line);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-pop);
+    }
   }
 }
 </style>

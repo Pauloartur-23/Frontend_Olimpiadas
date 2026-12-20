@@ -5,6 +5,8 @@ import { useAuthStore } from '@/stores/auth'
 declare module 'vue-router' {
   interface RouteMeta {
     guest?: boolean
+    /** Abre com ou sem login (páginas de teste). */
+    public?: boolean
     tab?: 'rooms' | 'join' | 'notifications' | 'profile'
     title?: string
   }
@@ -14,9 +16,19 @@ const router = createRouter({
   history: createWebHistory(),
   scrollBehavior: (_to, _from, saved) => saved ?? { top: 0 },
   routes: [
-    { path: '/entrar', name: 'login', component: () => import('@/views/auth/LoginView.vue'), meta: { guest: true, title: 'Entrar' } },
-    { path: '/criar-conta', name: 'register', component: () => import('@/views/auth/RegisterView.vue'), meta: { guest: true, title: 'Criar conta' } },
-    { path: '/recuperar-senha', name: 'reset', component: () => import('@/views/auth/ResetView.vue'), meta: { guest: true, title: 'Recuperar senha' } },
+    { path: '/abertura-teste', name: 'intro-test', component: () => import('@/views/IntroTesteView.vue'), meta: { public: true, title: 'Teste da abertura' } },
+    {
+      // moldura única das telas de conta: a bola não some ao trocar entre elas
+      path: '/conta',
+      redirect: '/entrar',
+      component: () => import('@/components/auth/AuthShell.vue'),
+      meta: { guest: true },
+      children: [
+        { path: '/entrar', name: 'login', component: () => import('@/views/auth/LoginView.vue'), meta: { title: 'Entrar' } },
+        { path: '/criar-conta', name: 'register', component: () => import('@/views/auth/RegisterView.vue'), meta: { title: 'Criar conta' } },
+        { path: '/recuperar-senha', name: 'reset', component: () => import('@/views/auth/ResetView.vue'), meta: { title: 'Recuperar senha' } },
+      ],
+    },
     { path: '/c/:code', redirect: (to) => ({ path: '/entrar-na-sala', query: { code: String(to.params.code) } }) },
     {
       path: '/',
@@ -37,6 +49,7 @@ const router = createRouter({
 })
 
 router.beforeEach(async (to) => {
+  if (to.meta.public) return true
   const auth = useAuthStore()
   const user = await auth.ensure()
   if (to.meta.guest && user) return (to.query.next as string) || '/'

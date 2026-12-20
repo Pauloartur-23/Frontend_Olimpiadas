@@ -10,16 +10,24 @@ import { ApiError } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
+const layout = ref<InstanceType<typeof AuthLayout>>()
 const router = useRouter()
 const route = useRoute()
 const toast = useToast()
+// o destino (ex.: convite de sala) acompanha a troca entre as telas de conta
+const nextQ = route.query.next ? { next: route.query.next as string } : {}
 
-const email = ref((route.query.email as string) || '')
+// o e-mail vem no estado do histórico, não no endereço (não fica em log nem no histórico visível)
+const email = ref((history.state?.email as string) || '')
 const password = ref('')
 const error = ref('')
 const loading = ref(false)
 
-function goNext() {
+// já entrou, mas a página não carregou (sem internet): entrar de novo tenta outra vez
+const PAGE_FAIL = 'Você entrou, mas a página não carregou. Confira a internet e tente de novo.'
+
+async function goNext() {
+  await layout.value?.leave((route.query.next as string) || '/')
   router.replace((route.query.next as string) || '/')
 }
 
@@ -28,9 +36,12 @@ async function submit() {
   loading.value = true
   try {
     await auth.login(email.value, password.value)
-    goNext()
+    await goNext()
   } catch (e) {
-    error.value = e instanceof ApiError ? e.message : 'Não foi possível entrar agora.'
+    if (e instanceof ApiError) {
+      // senha errada: o texto padrão do servidor é técnico demais
+      error.value = e.status === 401 || e.status === 403 ? 'E-mail ou senha incorretos.' : e.message
+    } else error.value = auth.isLogged ? PAGE_FAIL : 'Não foi possível entrar agora.'
   } finally {
     loading.value = false
   }
@@ -39,20 +50,20 @@ async function submit() {
 async function google(credential: string) {
   try {
     await auth.loginWithGoogle(credential)
-    goNext()
+    await goNext()
   } catch (e) {
-    toast.error(e instanceof ApiError ? e.message : 'O Google não confirmou a entrada.')
+    toast.error(e instanceof ApiError ? e.message : auth.isLogged ? PAGE_FAIL : 'O Google não confirmou a entrada.')
   }
 }
 </script>
 
 <template>
-  <AuthLayout eyebrow="Bem-vindo de volta" title="Bora pro jogo">
+  <AuthLayout ref="layout" eyebrow="Bem-vindo de volta" title="Bora pro jogo" lead="Entre para ver suas salas, a tabela e os placares.">
     <form class="stack" novalidate @submit.prevent="submit">
       <TextField v-model="email" label="E-mail" type="email" inputmode="email" autocomplete="email" required />
       <TextField v-model="password" label="Senha" type="password" autocomplete="current-password" required />
       <div class="row">
-        <RouterLink class="link" :to="{ name: 'reset', query: email ? { email } : {} }">Esqueci minha senha</RouterLink>
+        <RouterLink class="link" :to="{ name: 'reset', query: nextQ, state: email ? { email } : {} }">Esqueci minha senha</RouterLink>
       </div>
       <p v-if="error" class="field-error" role="alert">{{ error }}</p>
       <BaseButton type="submit" size="lg" block :loading="loading" icon-end="arrow-right">Entrar</BaseButton>
@@ -61,7 +72,7 @@ async function google(credential: string) {
     <GoogleButton @credential="google" />
     <template #foot>
       Primeira vez aqui?
-      <RouterLink class="link strong" :to="{ name: 'register', query: route.query.next ? { next: route.query.next } : {} }">Criar conta</RouterLink>
+      <RouterLink class="link strong" :to="{ name: 'register', query: nextQ }">Criar conta</RouterLink>
     </template>
   </AuthLayout>
 </template>

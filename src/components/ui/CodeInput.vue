@@ -32,7 +32,8 @@ function setAt(index: number, value: string) {
   model.value = arr.join('').slice(0, props.length)
   const next = Math.min(index + Math.max(incoming.length, 1), props.length - 1)
   if (incoming) nextTick(() => inputs.value[next]?.focus())
-  if (model.value.length === props.length && !arr.includes('')) emit('complete', model.value)
+  const v = arr.join('')
+  if (v.length === props.length && !arr.includes('')) emit('complete', v)
 }
 
 function onInput(index: number, event: Event) {

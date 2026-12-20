@@ -20,8 +20,8 @@ export default defineConfig(({ mode }) => {
           scope: '/',
           display: 'standalone',
           orientation: 'portrait',
-          theme_color: '#F4EFE6',
-          background_color: '#F4EFE6',
+          theme_color: '#F2F8F3',
+          background_color: '#F2F8F3',
           categories: ['sports', 'productivity'],
           icons: [
             { src: '/pwa-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
@@ -39,6 +39,8 @@ export default defineConfig(({ mode }) => {
     resolve: {
       alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
     },
+    // a cena 3D da abertura (three.js) fica num pedaço próprio, carregado só no login
+    build: { chunkSizeWarningLimit: 700 },
     server: {
       proxy: {
         '/api': { target: env.VITE_PROXY_TARGET || 'http://127.0.0.1:8000', changeOrigin: true },
